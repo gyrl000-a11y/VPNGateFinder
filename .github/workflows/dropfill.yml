@@ -51,6 +51,17 @@ jobs:
             if [ $rc -eq 6 ]; then echo "::error::$u 주소를 찾을 수 없음 (DNS)"; exit 1; fi
           done
 
+      - name: SDK probe (camera APIs in Xcode 27 headers)
+        run: |
+          mkdir -p out
+          H="$(xcrun --sdk iphoneos --show-sdk-path)/System/Library/Frameworks/AVFoundation.framework/Headers"
+          {
+            echo "== aperture (AVCaptureDevice.h)"; grep -n -i "aperture" "$H/AVCaptureDevice.h" | head -80
+            echo "== ProRAW / photo dimensions (AVCapturePhotoOutput.h)"; grep -n -i "proraw\|maxPhotoDimensions\|gainmap\|constantColor" "$H/AVCapturePhotoOutput.h" | head -40
+            echo "== capture controls"; ls "$H" | grep -i "control"
+            echo "== rotation coordinator"; grep -rn -i "videoRotationAngleForHorizonLevelCapture" "$H" | head -5
+          } | tee out/sdk-camera.txt
+
       - name: Pick an iPhone simulator
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c "
@@ -64,6 +75,7 @@ jobs:
           xcrun simctl list devices | grep "$UDID" | tee out/simulator.txt
 
       - name: Unit + UI tests on simulator (real WebKit)
+        timeout-minutes: 35
         run: |
           set -o pipefail
           mkdir -p out/shots
@@ -73,7 +85,32 @@ jobs:
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee out/test.log | grep -E "error:|Test Case|Executed|TEST (SUCCEEDED|FAILED)|XCTAssert" || true
           grep -q "TEST SUCCEEDED" out/test.log
 
+      - name: Crash reports (앱이 죽었으면 어디서 죽었는지)
+        if: always()
+        timeout-minutes: 3
+        run: |
+          mkdir -p out/crash
+          find ~/Library/Logs/DiagnosticReports -name 'DropFill*' -mmin -180 -exec cp {} out/crash/ \; 2>/dev/null || true
+          for f in out/crash/*; do
+            [ -f "$f" ] || continue
+            echo "== $f"
+            python3 - "$f" <<'PY' || head -c 4000 "$f"
+          import json, sys
+          raw = open(sys.argv[1]).read()
+          body = json.loads(raw[raw.index(chr(10)) + 1:])
+          ex = body.get('exception', {})
+          print('exception:', ex.get('type'), ex.get('signal'), ex.get('subtype', ''))
+          print('termination:', body.get('termination', {}).get('indicator', ''))
+          imgs = body.get('usedImages', [])
+          th = body['threads'][body.get('faultingThread', 0)]
+          for fr in th.get('frames', [])[:30]:
+              name = imgs[fr['imageIndex']].get('name', '?') if fr.get('imageIndex', -1) < len(imgs) else '?'
+              print('  ', name, fr.get('symbol', ''), fr.get('symbolLocation', ''))
+          PY
+          done
+
       - name: Overwrite install keeps saved data (SideStore 업데이트 방식)
+        timeout-minutes: 5
         run: |
           APP=$(find simbuild/Build/Products -name DropFill.app -path "*iphonesimulator*" | head -1)
           xcrun simctl boot "$UDID" || true
@@ -99,6 +136,7 @@ jobs:
 
       - name: Launch app and screenshot
         if: always()
+        timeout-minutes: 6
         run: |
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b

@@ -31,7 +31,10 @@ struct DropFillApp: App {
                         bgTask = .invalid
                     }
                     ClipModel.shared.captureOnActivate()
-                    Task { await GoogleDriveBackupService.shared.autoBackupIfDue(PrivateStore.container) }
+                    // Drive에 연결돼 있을 때만 개인 저장소를 연다 (실행할 때마다 DB를 열지 않게)
+                    if GoogleDriveBackupService.shared.signedIn {
+                        Task { await GoogleDriveBackupService.shared.autoBackupIfDue(PrivateStore.container) }
+                    }
                 }
             }
     }

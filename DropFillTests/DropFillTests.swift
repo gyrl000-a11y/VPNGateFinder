@@ -131,6 +131,15 @@ final class DropFillTests: XCTestCase {
         """
         load(m, html, "https://checkout.pci.shopifyinc.com/build/test/number-ltr.html")
         let ok = await wait { await self.value(m, "number") == "4111111111111111" }
+        if !ok {
+            // iOS 27에서 원인을 찾기 위한 상태 덤프 (자동입력 스크립트 영역에서 확인)
+            let st = try? await m.webView.evaluateJavaScript(
+                "[String(window.__dfLoaded), String(window.__dfCfgKeys), document.readyState, location.host," +
+                " Array.from(document.querySelectorAll('input')).map(function(e){var r=e.getBoundingClientRect();" +
+                " return e.name+':'+Math.round(r.width)+'x'+Math.round(r.height)+':'+e.value}).join(' ')].join(' | ')",
+                in: nil, contentWorld: .defaultClient)
+            XCTFail("card state: \(String(describing: st)) | config=\(SettingsStore.shared.config(forHost: "checkout.pci.shopifyinc.com").keys.sorted())")
+        }
         XCTAssertTrue(ok, "card number not filled")
         let exp = await value(m, "expiry")
         let cvc = await value(m, "verification_value")
