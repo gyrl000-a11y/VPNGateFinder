@@ -174,7 +174,53 @@ jobs:
           xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "DropFill"' --style compact 2>/dev/null \
             | grep -iE "error|fault|crash" | head -n 40 > out/app-log.txt || true
 
+      - name: Shut down simulator (정리 단계가 멈추지 않게)
+        if: always()
+        continue-on-error: true   # 시뮬레이터가 굳어도 기기용 빌드·게시는 계속
+        timeout-minutes: 2
+        run: |
+          xcrun simctl shutdown all || true
+          pkill -9 -f xcodebuild || true
+
+      - name: Save results to dropfill-test-results branch
+        if: always()
+        continue-on-error: true   # 시뮬레이터가 굳어도 기기용 빌드·게시는 계속
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          RB=dropfill-test-results
+          [ "$GITHUB_REF_NAME" = dropfill ] || RB="$GITHUB_REF_NAME-test-results"
+          git init -q -b "$RB"
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "DropFill test results for ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RB"
+
+  # 기기용 빌드는 시뮬레이터 테스트와 따로, 동시에 (한 작업에 다 넣으면 러너 시간 한도를 넘음)
+  device:
+    runs-on: xcode-27
+    needs: js-tests
+    timeout-minutes: 80
+    outputs:
+      ver: ${{ steps.pkg.outputs.ver }}
+      build: ${{ steps.pkg.outputs.build }}
+      ipa: ${{ steps.pkg.outputs.ipa }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          xcodegen generate
+          mkdir -p out
+
       - name: Build (unsigned, device)
+        timeout-minutes: 70
         run: |
           set -o pipefail
           xcodebuild -project DropFill.xcodeproj -scheme DropFill \
@@ -227,6 +273,7 @@ jobs:
           echo "OK: 앱·키보드 모두 App Group entitlements 포함"
 
       - name: Package IPA (파일명에 버전)
+        id: pkg
         run: |
           PL=build/Build/Products/Release-iphoneos/DropFill.app/Info.plist
           VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PL")
@@ -239,45 +286,42 @@ jobs:
           cp -R build/Build/Products/Release-iphoneos/DropFill.app Payload/
           zip -qry "$IPA" Payload
           ls -la "$IPA"
+          echo "ver=$VER" >> $GITHUB_OUTPUT
+          echo "build=$BUILD" >> $GITHUB_OUTPUT
+          echo "ipa=$IPA" >> $GITHUB_OUTPUT
 
       - uses: actions/upload-artifact@v4
         with:
-          name: DropFill-v${{ env.VER }}
+          name: DropFill-ipa
           path: ${{ env.IPA }}
 
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: device-build-log
+          path: out/build.log
+
+  publish:
+    if: github.ref_name == 'dropfill'
+    runs-on: ubuntu-latest
+    needs: [ios, device]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DropFill-ipa
+
       - name: Publish to Releases (dropfill-latest)
-        if: github.ref_name == 'dropfill'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VER: ${{ needs.device.outputs.ver }}
+          BUILD: ${{ needs.device.outputs.build }}
+          IPA: ${{ needs.device.outputs.ipa }}
         run: |
+          ls -la "$IPA"
           gh release delete dropfill-latest --yes --cleanup-tag || true
           gh release create dropfill-latest "$IPA" \
             --target "$GITHUB_SHA" \
-            --title "드랍필 v${VER} (빌드 ${BUILD}, $(date -u -v+9H '+%Y-%m-%d %H:%M') KST)" \
+            --title "드랍필 v${VER} (빌드 ${BUILD}, $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M') KST)" \
             --notes "드랍필 v${VER} (빌드 ${BUILD}) — dropfill 브랜치 커밋 ${GITHUB_SHA::7} 에서 빌드한 서명 없는 IPA입니다. SideStore/Sideloadly로 설치하세요." \
             --prerelease --latest=false
-
-      - name: Shut down simulator (정리 단계가 멈추지 않게)
-        if: always()
-        continue-on-error: true   # 시뮬레이터가 굳어도 기기용 빌드·게시는 계속
-        timeout-minutes: 2
-        run: |
-          xcrun simctl shutdown all || true
-          pkill -9 -f xcodebuild || true
-
-      - name: Save results to dropfill-test-results branch
-        if: always()
-        continue-on-error: true   # 시뮬레이터가 굳어도 기기용 빌드·게시는 계속
-        timeout-minutes: 3
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cd out
-          RB=dropfill-test-results
-          [ "$GITHUB_REF_NAME" = dropfill ] || RB="$GITHUB_REF_NAME-test-results"
-          git init -q -b "$RB"
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git add -A
-          git commit -q -m "DropFill test results for ${GITHUB_SHA::7}"
-          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RB"
