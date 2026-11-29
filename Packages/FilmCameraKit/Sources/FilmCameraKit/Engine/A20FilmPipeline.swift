@@ -280,8 +280,33 @@ public final class A20FilmPipeline: @unchecked Sendable {
         return try ciContext.heif10Representation(of: result, colorSpace: p3, options: [:])
     }
 
-    /// Metal 텍스처(위쪽이 0행) → Core Image(아래쪽이 원점). 단위 테스트가 위아래 방향을 검사한다
+    /// Core Image로 그린 텍스처 → 다시 Core Image. 위아래가 뒤집히는지는 SDK마다 달라서
+    /// 처음 한 번 16×16 시험 이미지로 왕복해 보고 정한다. 단위 테스트가 위아래 방향을 검사한다
     public static func image(from texture: MTLTexture, colorSpace: CGColorSpace, properties: [String: Any] = [:]) -> CIImage? {
-        CIImage(mtlTexture: texture, options: [.colorSpace: colorSpace, .properties: properties])?.oriented(.downMirrored)
+        let img = CIImage(mtlTexture: texture, options: [.colorSpace: colorSpace, .properties: properties])
+        return roundTripFlips ? img?.oriented(.downMirrored) : img
     }
+
+    /// true면 CIContext.render(to: 텍스처) → CIImage(mtlTexture:) 왕복에서 위아래가 뒤집힘
+    static let roundTripFlips: Bool = {
+        guard let d = MTLCreateSystemDefaultDevice(), let q = d.makeCommandQueue() else { return false }
+        let ctx = CIContext(mtlCommandQueue: q)
+        let n = 16
+        // Core Image 좌표에서 위쪽(큰 y) 절반만 흰색
+        let top = CIImage(color: .white).cropped(to: CGRect(x: 0, y: n / 2, width: n, height: n / 2))
+        let img = top.composited(over: CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: n, height: n)))
+        let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: n, height: n, mipmapped: false)
+        desc.usage = [.shaderRead, .shaderWrite, .renderTarget]
+        guard let tex = d.makeTexture(descriptor: desc), let cb = q.makeCommandBuffer(),
+              let cs = CGColorSpace(name: CGColorSpace.sRGB) else { return false }
+        ctx.render(img, to: tex, commandBuffer: cb, bounds: img.extent, colorSpace: cs)
+        cb.commit()
+        cb.waitUntilCompleted()
+        guard let back = CIImage(mtlTexture: tex, options: [.colorSpace: cs]) else { return false }
+        var px = [UInt8](repeating: 0, count: 4)
+        // 맨 위 한 줄을 읽어서 흰색이면 그대로, 검정이면 뒤집힘
+        ctx.render(back, toBitmap: &px, rowBytes: 4, bounds: CGRect(x: 0, y: n - 1, width: 1, height: 1),
+                   format: .RGBA8, colorSpace: cs)
+        return px[0] < 128
+    }()
 }
