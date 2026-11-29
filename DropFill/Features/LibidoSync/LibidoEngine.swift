@@ -238,11 +238,18 @@ enum OptimalSaveAnalyzer {
     static func recommend(_ events: [LibidoInput.Event], now: Date = Date()) -> Recommendation? {
         let s = samples(events, now: now)
         guard s.count >= minSamples else { return nil }
+        /// 구간별 평균 점수가 가장 높은 구간 (같으면 표본이 많은 쪽)
         func best<B: Hashable>(_ key: (Sample) -> B) -> (B, Double)? {
-            Dictionary(grouping: s, by: key)
-                .map { ($0.key, Double($0.value.map(\.score).reduce(0, +)) / Double($0.value.count), $0.value.count) }
-                .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.2 > $1.2 }
-                .first.map { ($0.0, $0.1) }
+            let groups: [B: [Sample]] = Dictionary(grouping: s, by: key)
+            var top: (bucket: B, avg: Double, n: Int)?
+            for (bucket, list) in groups {
+                let total = list.reduce(0) { $0 + $1.score }
+                let avg = Double(total) / Double(list.count)
+                if let t = top, avg < t.avg || (avg == t.avg && list.count <= t.n) { continue }
+                top = (bucket, avg, list.count)
+            }
+            guard let t = top else { return nil }
+            return (t.bucket, t.avg)
         }
         guard let h = best(\.hours), let f = best(\.freq) else { return nil }
         return Recommendation(hours: h.0, freq: f.0, averageScore: h.1, samples: s.count)
