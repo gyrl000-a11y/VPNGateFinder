@@ -87,10 +87,11 @@ jobs:
 
       # 테스트 하나가 멈추면 XCTest가 스스로 끊고 어느 테스트인지 남기게 시간 한도를 둔다
       - name: Unit tests (real WebKit)
-        timeout-minutes: 30
+        # 강제 종료된 테스트는 재시도되지 않으므로 한도는 넉넉히(7분), 테스트 안의 대기·JS 10초 제한으로 스스로 끝나게
+        timeout-minutes: 45
         run: |
           set -o pipefail
-          xcodebuild test-without-building -project DropFill.xcodeproj -scheme DropFill             -destination "id=$UDID" -derivedDataPath simbuild -only-testing:DropFillTests             -retry-tests-on-failure -test-iterations 3             -test-timeouts-enabled YES -default-test-execution-time-allowance 120 -maximum-test-execution-time-allowance 300             CODE_SIGNING_ALLOWED=NO 2>&1 | tee out/test.log | grep -E "error:|Test Case|Executed|TEST (SUCCEEDED|FAILED)|XCTAssert|exceeded" || true
+          xcodebuild test-without-building -project DropFill.xcodeproj -scheme DropFill             -destination "id=$UDID" -derivedDataPath simbuild -only-testing:DropFillTests             -retry-tests-on-failure -test-iterations 3             -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420             CODE_SIGNING_ALLOWED=NO 2>&1 | tee out/test.log | grep -E "error:|Test Case|Executed|TEST (SUCCEEDED|FAILED)|XCTAssert|exceeded" || true
           grep -q "TEST SUCCEEDED\|TEST EXECUTE SUCCEEDED" out/test.log && exit 0
           # iOS 27 시뮬레이터 WebKit이 가끔 멈춰 1회차가 시간 초과로 끝나면, 재시도에서 통과해도
           # 합계에 실패가 남는다. 실패한 테스트가 전부 나중 회차에서 통과했으면 성공으로 본다.
