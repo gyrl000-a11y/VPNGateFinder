@@ -58,6 +58,7 @@ jobs:
           {
             echo "== aperture (AVCaptureDevice.h)"; grep -n -i "aperture" "$H/AVCaptureDevice.h" | head -80
             echo "== ProRAW / photo dimensions (AVCapturePhotoOutput.h)"; grep -n -i "proraw\|maxPhotoDimensions\|gainmap\|constantColor" "$H/AVCapturePhotoOutput.h" | head -40
+            echo "== auto/current constants"; grep -n 'NS_SWIFT_NAME(AVCaptureDevice\.' "$H/AVCaptureDevice.h" | head -30
             echo "== capture controls"; ls "$H" | grep -i "control"
             echo "== rotation coordinator"; grep -rn -i "videoRotationAngleForHorizonLevelCapture" "$H" | head -5
           } | tee out/sdk-camera.txt
@@ -74,16 +75,29 @@ jobs:
           mkdir -p out
           xcrun simctl list devices | grep "$UDID" | tee out/simulator.txt
 
-      - name: Unit + UI tests on simulator (real WebKit)
-        timeout-minutes: 35
+      - name: Build for testing (simulator)
+        timeout-minutes: 25
         run: |
           set -o pipefail
           mkdir -p out/shots
-          TEST_RUNNER_SHOT_DIR="$PWD/out/shots" \
-          xcodebuild test -project DropFill.xcodeproj -scheme DropFill \
-            -destination "id=$UDID" -derivedDataPath simbuild \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee out/test.log | grep -E "error:|Test Case|Executed|TEST (SUCCEEDED|FAILED)|XCTAssert" || true
-          grep -q "TEST SUCCEEDED" out/test.log
+          xcodebuild build-for-testing -project DropFill.xcodeproj -scheme DropFill             -destination "id=$UDID" -derivedDataPath simbuild             CODE_SIGNING_ALLOWED=NO 2>&1 | tee out/build-test.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)|TEST BUILD" || true
+          grep -q "TEST BUILD SUCCEEDED" out/build-test.log
+
+      # 테스트 하나가 멈추면 XCTest가 스스로 끊고 어느 테스트인지 남기게 시간 한도를 둔다
+      - name: Unit tests (real WebKit)
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project DropFill.xcodeproj -scheme DropFill             -destination "id=$UDID" -derivedDataPath simbuild -only-testing:DropFillTests             -test-timeouts-enabled YES -default-test-execution-time-allowance 120 -maximum-test-execution-time-allowance 300             CODE_SIGNING_ALLOWED=NO 2>&1 | tee out/test.log | grep -E "error:|Test Case|Executed|TEST (SUCCEEDED|FAILED)|XCTAssert|exceeded" || true
+          grep -q "TEST SUCCEEDED\|TEST EXECUTE SUCCEEDED" out/test.log
+
+      - name: UI tests
+        if: always()
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          TEST_RUNNER_SHOT_DIR="$PWD/out/shots"           xcodebuild test-without-building -project DropFill.xcodeproj -scheme DropFill             -destination "id=$UDID" -derivedDataPath simbuild -only-testing:DropFillUITests             -test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 420             CODE_SIGNING_ALLOWED=NO 2>&1 | tee out/uitest.log | grep -E "error:|Test Case|Executed|TEST (SUCCEEDED|FAILED)|XCTAssert|exceeded|Lost connection" || true
+          grep -q "TEST SUCCEEDED\|TEST EXECUTE SUCCEEDED" out/uitest.log
 
       - name: Crash reports (앱이 죽었으면 어디서 죽었는지)
         if: always()
@@ -234,8 +248,16 @@ jobs:
             --notes "드랍필 v${VER} (빌드 ${BUILD}) — dropfill 브랜치 커밋 ${GITHUB_SHA::7} 에서 빌드한 서명 없는 IPA입니다. SideStore/Sideloadly로 설치하세요." \
             --prerelease --latest=false
 
+      - name: Shut down simulator (정리 단계가 멈추지 않게)
+        if: always()
+        timeout-minutes: 2
+        run: |
+          xcrun simctl shutdown all || true
+          pkill -9 -f xcodebuild || true
+
       - name: Save results to dropfill-test-results branch
         if: always()
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
