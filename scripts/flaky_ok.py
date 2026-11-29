@@ -7,7 +7,7 @@ import re
 import sys
 
 log = open(sys.argv[1], encoding="utf-8", errors="replace").read()
-pat = re.compile(r"Test Case '-\[(\S+) (\w+)\]' (passed|failed) \(")
+pat = re.compile(r"Test Case '-\[(\S+) (\w+)\]' (passed|failed|skipped) \(")
 last = {}
 failed_once = set()
 for m in pat.finditer(log):
@@ -19,7 +19,7 @@ for m in pat.finditer(log):
 if not last:
     print("테스트 결과를 찾지 못함")
     sys.exit(1)
-still = sorted(n for n, r in last.items() if r != "passed")
+still = sorted(n for n, r in last.items() if r not in ("passed", "skipped"))
 if still:
     print("재시도 후에도 실패:", ", ".join(still))
     sys.exit(1)
