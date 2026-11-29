@@ -179,7 +179,8 @@ final class DropFillTests: XCTestCase {
     // 6. 캡차 감지 (보이지 않는 reCAPTCHA는 무시)
     func testCaptchaDetection() async {
         let m = makeModel()
-        load(m, "<html><body><h1>상품</h1><iframe src='https://www.google.com/recaptcha/api2/anchor?size=invisible' width='256' height='60'></iframe></body></html>",
+        // 네트워크 없이 같은 주소 모양만 흉내 냄 (실제 구글 iframe을 부르면 iOS 27 시뮬레이터 WebKit이 멈춤)
+        load(m, "<html><body><h1>상품</h1><iframe src='about:blank#/recaptcha/api2/anchor?size=invisible' width='256' height='60'></iframe></body></html>",
              "https://kr.supreme.com/products/x")
         try? await Task.sleep(nanoseconds: 2_500_000_000)
         XCTAssertEqual(m.gate, .none, "invisible recaptcha must be ignored")

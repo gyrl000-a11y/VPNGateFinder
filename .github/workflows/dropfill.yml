@@ -2,7 +2,8 @@ name: DropFill build & test
 
 on:
   push:
-    branches: [dropfill]
+    # dropfill-feat-* 브랜치도 같은 검사를 돌려 기능을 따로 확인 (릴리스 게시는 dropfill만)
+    branches: [dropfill, 'dropfill-feat-*']
   workflow_dispatch:
 
 permissions:
@@ -238,6 +239,7 @@ jobs:
           path: ${{ env.IPA }}
 
       - name: Publish to Releases (dropfill-latest)
+        if: github.ref_name == 'dropfill'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -262,9 +264,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd out
-          git init -q -b dropfill-test-results
+          RB=dropfill-test-results
+          [ "$GITHUB_REF_NAME" = dropfill ] || RB="$GITHUB_REF_NAME-test-results"
+          git init -q -b "$RB"
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add -A
           git commit -q -m "DropFill test results for ${GITHUB_SHA::7}"
-          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" dropfill-test-results
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RB"
