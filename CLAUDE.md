@@ -3,6 +3,13 @@
 Supreme KR · Palace KR 모바일 사이트용 개인 iOS 앱. WKWebView 브라우저에 사이트별 JS를 넣어
 장바구니 담기 → 체크아웃 자동 이동 → 연락처·배송지·카드·통관 정보 자동입력까지 해 준다.
 사용자 혼자 쓰는 앱이고, 출시하지 않고 무료 Apple ID로 SideStore/Sideloadly 사이드로드한다.
+사이드로드 슬롯이 적어서 이 앱을 '슈퍼앱'처럼 키운다: v2.0부터 클립보드 기록(최대 50개) + 클립보드 키보드(DropFill Clip)가 들어 있다.
+
+## 공개 저장소 주의
+
+- 이 저장소는 **공개**다. 실제 이름·주소·전화·카드·이메일·Apple ID를 코드, 테스트, 커밋 메시지, 로그에 절대 넣지 않는다.
+- 테스트 값은 가짜 예시만: 홍길동 / 서울특별시 중구 세종대로 1 / 04524 / 010-1234-5678 / 4111 1111 1111 1111 / P123456789012.
+- 2026-11-29에 예전 기록 전체를 git-filter-repo로 정리했다(이름·동네·이름이 들어간 예전 번들 ID 제거). 다시 넣지 말 것.
 
 답변·커밋 설명·앱 안 문구는 한국어로 쓴다.
 
@@ -34,7 +41,22 @@ Supreme KR · Palace KR 모바일 사이트용 개인 iOS 앱. WKWebView 브라�
 | `DropFill/Address.swift` | 한글 주소 → 영문 자동 변환(로마자) |
 | `DropFill/Session.swift` | 세션 쿠키 저장·복원 |
 | `DropFill/Views.swift` | SwiftUI 화면 |
+| `DropFill/ClipboardView.swift` | 클립보드 탭 (기록 목록·검색·고정·키보드 설정 안내) |
+| `Shared/ClipStore.swift` | 클립보드 기록 저장소. **앱과 키보드가 같이 컴파일**한다 (App Group 폴더의 `clips.json`) |
+| `DropFillKeyboard/KeyboardViewController.swift` | 키보드 확장 "DropFill Clip": 기록을 눌러 입력, 열릴 때 클립보드 저장 |
+| `*.entitlements` | App Group `group.app.personal.dropfill` (앱·키보드 둘 다) |
 | `project.yml` | XcodeGen 설정 (CI에서 `xcodegen generate`) |
+
+## 클립보드 기능 규칙
+
+- iOS는 백그라운드에서 클립보드를 못 읽는다. 저장 시점은 **앱이 앞으로 올 때**와 **키보드가 열려 있을 때**(1.5초마다 changeCount 확인)뿐이다.
+- `changeCount`가 바뀌었을 때만 내용을 읽는다(붙여넣기 확인창을 줄이려고). 숨김 표시(`org.nspasteboard.ConcealedType` 등)된 값은 읽지 않는다.
+- 카드번호(룬 검사 통과 13~19자리)·통관부호(P+12자리)처럼 보이면 기본으로 저장하지 않는다.
+- 50개 초과 시 고정 안 한 오래된 것부터 삭제. 기록은 기기 안 파일에만 저장, 네트워크 전송 코드 넣지 말 것.
+- 키보드는 '전체 접근 허용'이 있어야 클립보드·공유 폴더를 쓸 수 있다. 없으면 안내 문구만 보여 준다.
+- SideStore는 설치할 때 App Group 이름에 팀 ID를 붙이고 Info.plist `ALTAppGroups`에 적는다. 그래서 `ClipStore.groupCandidates()`가 여러 이름을 시도한다. 하드코딩 하나로 바꾸지 말 것.
+- 서명 없이 빌드하면 entitlements가 빠지므로, CI가 빌드 뒤 ad-hoc 서명(`codesign -s -`)으로 entitlements를 넣는다.
+- 테스트 중(`UITestMode.underTests`)에는 클립보드를 읽지 않는다 (시뮬레이터 붙여넣기 확인창 방지).
 
 ## 사이트별 규칙
 
@@ -49,9 +71,10 @@ Supreme KR · Palace KR 모바일 사이트용 개인 iOS 앱. WKWebView 브라�
 
 ## 릴리스 규칙
 
-- 사용자에게 줄 변경을 올릴 때마다 `project.yml`의 `CFBundleShortVersionString`(예: 1.9 → 2.0)과 `CFBundleVersion`(빌드 번호)을 올린다.
+- 사용자에게 줄 변경을 올릴 때마다 `project.yml` 맨 위 `settings`의 `MARKETING_VERSION`(예: 2.0 → 2.1)과 `CURRENT_PROJECT_VERSION`(빌드 번호)을 올린다. 앱과 키보드가 이 값을 같이 쓴다 (CI가 같은지 검사).
+- 번들 ID는 `app.personal.dropfill`(키보드 `.keyboard`). v2.0에서 예전 번들 ID에서 바꿨다. 또 바꾸면 SideStore가 새 앱으로 설치해서 저장된 설정이 안 넘어오니 바꾸지 말 것.
 - IPA 파일명에는 버전을 넣는다: `DropFill-v<버전>.ipa` (워크플로가 자동으로 붙임).
-- 앱 이름(`CFBundleName`, `CFBundleDisplayName`)은 **ASCII "DropFill"만.** SideStore가 앱 ID를 만들 때 한글 이름을 거절한다 (CI가 검사함).
+- 앱 이름(`CFBundleName`, `CFBundleDisplayName`)은 **ASCII만** (앱 "DropFill", 키보드 "DropFill Clip"). SideStore가 앱 ID를 만들 때 한글 이름을 거절한다 (CI가 검사함).
 - SideStore로 덮어쓰기 설치해도 저장된 설정·프로필·카드가 남아야 한다. 저장 구조를 바꾸면 `decodeIfPresent`로 예전 데이터도 읽히게 하고, `testOldProfileStillDecodes`/`testOldCardStillDecodes` 같은 테스트를 추가한다.
 - 문서·설정만 바꾼 커밋은 메시지에 `[skip ci]`를 넣어 빌드를 건너뛴다.
 

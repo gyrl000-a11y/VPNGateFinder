@@ -24,9 +24,12 @@ struct DropFillApp: App {
                         UIApplication.shared.endBackgroundTask(bgTask)
                         bgTask = .invalid
                     }
-                } else if p == .active, bgTask != .invalid {
-                    UIApplication.shared.endBackgroundTask(bgTask)
-                    bgTask = .invalid
+                } else if p == .active {
+                    if bgTask != .invalid {
+                        UIApplication.shared.endBackgroundTask(bgTask)
+                        bgTask = .invalid
+                    }
+                    ClipModel.shared.captureOnActivate()
                 }
             }
     }
@@ -48,6 +51,9 @@ struct ContentView: View {
                 .tabItem { Label("Palace", systemImage: "triangle") }
                 .badge(palace.gate == .none ? nil : Text("!"))
                 .tag(Site.palace.rawValue)
+            ClipboardView()
+                .tabItem { Label("클립보드", systemImage: "doc.on.clipboard") }
+                .tag("clipboard")
             SettingsView()
                 .tabItem { Label("설정", systemImage: "gearshape") }
                 .tag("settings")

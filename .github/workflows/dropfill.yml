@@ -128,14 +128,42 @@ jobs:
         if: failure()
         run: grep -hE "error:|fatal error|FAILED|failed" out/*.log | head -n 80 || true
 
-      - name: Check app name is ASCII (SideStore/AltStore App ID requirement)
+      - name: Check keyboard extension is embedded
         run: |
-          PL=build/Build/Products/Release-iphoneos/DropFill.app/Info.plist
-          for k in CFBundleDisplayName CFBundleName; do
-            v=$(/usr/libexec/PlistBuddy -c "Print :$k" "$PL")
-            echo "$k = $v"
-            echo "$v" | LC_ALL=C grep -q '^[A-Za-z0-9 ]*$' || { echo "::error::$k must be ASCII"; exit 1; }
+          APPEX=build/Build/Products/Release-iphoneos/DropFill.app/PlugIns/DropFillKeyboard.appex
+          test -d "$APPEX" || { echo "::error::키보드 확장(DropFillKeyboard.appex)이 앱 안에 없음"; exit 1; }
+          P=$(/usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPointIdentifier" "$APPEX/Info.plist")
+          [ "$P" = "com.apple.keyboard-service" ] || { echo "::error::키보드 확장 종류가 이상함: $P"; exit 1; }
+          A=build/Build/Products/Release-iphoneos/DropFill.app/Info.plist
+          for k in CFBundleShortVersionString CFBundleVersion; do
+            a=$(/usr/libexec/PlistBuddy -c "Print :$k" "$A"); e=$(/usr/libexec/PlistBuddy -c "Print :$k" "$APPEX/Info.plist")
+            echo "$k app=$a keyboard=$e"
+            [ "$a" = "$e" ] || { echo "::error::앱과 키보드의 $k가 다름"; exit 1; }
           done
+
+      - name: Check app names are ASCII (SideStore/AltStore App ID requirement)
+        run: |
+          for PL in build/Build/Products/Release-iphoneos/DropFill.app/Info.plist \
+                    build/Build/Products/Release-iphoneos/DropFill.app/PlugIns/DropFillKeyboard.appex/Info.plist; do
+            for k in CFBundleDisplayName CFBundleName; do
+              v=$(/usr/libexec/PlistBuddy -c "Print :$k" "$PL")
+              echo "$k = $v"
+              echo "$v" | LC_ALL=C grep -q '^[A-Za-z0-9 ]*$' || { echo "::error::$k must be ASCII"; exit 1; }
+            done
+          done
+
+      - name: Ad-hoc sign with entitlements (App Group을 SideStore가 알아보게)
+        run: |
+          # 서명 없이 빌드하면 entitlements가 빠져서 SideStore가 앱-키보드 공유 폴더(App Group)를 만들지 않음.
+          # 임시(ad-hoc) 서명으로 entitlements만 넣어 두면 설치할 때 SideStore가 본인 Apple ID로 다시 서명함.
+          APP=build/Build/Products/Release-iphoneos/DropFill.app
+          codesign -f -s - --entitlements DropFillKeyboard/DropFillKeyboard.entitlements "$APP/PlugIns/DropFillKeyboard.appex"
+          codesign -f -s - --entitlements DropFill/DropFill.entitlements "$APP"
+          for b in "$APP/PlugIns/DropFillKeyboard.appex" "$APP"; do
+            codesign -d --entitlements - "$b" 2>/dev/null | grep -q "group.app.personal.dropfill" \
+              || { echo "::error::$b 에 App Group entitlements가 없음"; exit 1; }
+          done
+          echo "OK: 앱·키보드 모두 App Group entitlements 포함"
 
       - name: Package IPA (파일명에 버전)
         run: |

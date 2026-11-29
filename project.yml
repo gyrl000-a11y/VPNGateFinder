@@ -3,20 +3,28 @@ options:
   bundleIdPrefix: app.personal
   deploymentTarget:
     iOS: "16.0"
+settings:
+  base:
+    # 버전은 여기 한 곳에서만 올린다 (앱과 키보드 확장이 같은 값을 써야 함)
+    MARKETING_VERSION: "2.0"
+    CURRENT_PROJECT_VERSION: "11"
 targets:
   DropFill:
     type: application
     platform: iOS
     sources:
       - path: DropFill
+      - path: Shared
+    dependencies:
+      - target: DropFillKeyboard
     info:
       path: DropFill/Info.plist
       properties:
         CFBundleDisplayName: DropFill
         CFBundleName: DropFill
         CFBundleDevelopmentRegion: en
-        CFBundleShortVersionString: "1.9"
-        CFBundleVersion: "10"
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIBackgroundModes: [audio]
@@ -28,6 +36,40 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: DropFill/DropFill.entitlements
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+  DropFillKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: DropFillKeyboard
+      - path: Shared
+    info:
+      path: DropFillKeyboard/Info.plist
+      properties:
+        # SideStore가 앱 ID를 만들 때 한글 이름을 거절하므로 ASCII만
+        CFBundleDisplayName: DropFill Clip
+        CFBundleName: DropFillClip
+        CFBundleDevelopmentRegion: en
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: ko-KR
+            RequestsOpenAccess: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.personal.dropfill.keyboard
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        CODE_SIGN_ENTITLEMENTS: DropFillKeyboard/DropFillKeyboard.entitlements
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"
         CODE_SIGN_IDENTITY: ""

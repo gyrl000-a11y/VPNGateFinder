@@ -1,6 +1,7 @@
 build/
 DropFill.xcodeproj/
 DropFill/Info.plist
+DropFillKeyboard/Info.plist
 Payload/
 *.ipa
 node_modules/
