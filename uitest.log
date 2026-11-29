@@ -1,0 +1,397 @@
+Command line invocation:
+    /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project DropFill.xcodeproj -scheme DropFill -destination id=6258D2C3-165A-44AB-BB24-00C7C434F5C8 -derivedDataPath simbuild "-only-testing:DropFillUITests" -test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 420 CODE_SIGNING_ALLOWED=NO
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+Resolve Package Graph
+
+
+Resolved source packages:
+  FilmCameraKit: /Users/runner/work/VPNGateFinder/VPNGateFinder/Packages/FilmCameraKit
+
+2026-11-29 14:01:32.254 xcodebuild[11734:44474] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-11-29 14:01:32.254 xcodebuild[11734:44474] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-11-29 14:03:41.504934+0000 DropFillUITests-Runner[12599:48237] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-11-29 14:04:07.000.
+Test Suite 'DropFillUITests.xctest' started at 2026-11-29 14:04:07.004.
+Test Suite 'SettingsUITests' started at 2026-11-29 14:04:07.004.
+Test Case '-[DropFillUITests.SettingsUITests testDetailAddressEntryPersistsAndFills]' started.
+    t =     0.01s Start Test at 2026-11-29 14:04:07.016
+    t =     0.92s Set Up
+    t =     0.95s Open app.personal.dropfill
+    t =     0.95s     Launch app.personal.dropfill
+2026-11-29 14:04:09.773 xcodebuild[11734:44474] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-11-29 14:04:09.773 xcodebuild[11734:44474] [MT] IDELaunchParametersSnapshot: no debugger version
+objc[12599]: Class UIAccessibilityLoaderWebShared is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.tWo3x4/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x108650310) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.tWo3x4/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x108f74398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+2026-11-29 14:04:10.277 xcodebuild[11734:44474] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-11-29 14:04:10.277 xcodebuild[11734:44474] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+    t =    10.86s         Setting up automation session
+    t =    16.78s         Wait for app.personal.dropfill to idle
+    t =    21.33s Waiting 5.0s for "설정" Button to exist
+    t =    22.34s     Checking `Expect predicate `existsNoRetry == 1` for object "설정" Button`
+    t =    22.34s         Checking existence of `"설정" Button`
+    t =    25.95s         Capturing element debug description
+    t =    26.34s     Checking `Expect predicate `existsNoRetry == 1` for object "설정" Button`
+    t =    26.34s         Checking existence of `"설정" Button`
+    t =    26.59s         Capturing element debug description
+    t =    26.59s     Checking existence of `"설정" Button`
+    t =    28.94s Collecting debug information to assist test failure triage
+    t =    28.94s     Requesting snapshot of accessibility hierarchy for app with pid 13186
+    t =    29.12s Tap "설정" Button
+    t =    29.12s     Wait for app.personal.dropfill to idle
+    t =    29.14s     Find the "설정" Button
+    t =    29.95s     Check for interrupting elements affecting "gearshape" Button
+    t =    30.26s         Wait for com.apple.springboard to idle
+    t =    30.63s     Synthesize event
+    t =    31.18s     Wait for app.personal.dropfill to idle
+    t =    34.24s Waiting 10.0s for "드랍필 설정" NavigationBar to exist
+    t =    35.25s     Checking `Expect predicate `existsNoRetry == 1` for object "드랍필 설정" NavigationBar`
+    t =    35.25s         Checking existence of `"드랍필 설정" NavigationBar`
+    t =    35.68s Waiting 3.0s for "field.address2" TextField to exist
+    t =    36.74s     Checking `Expect predicate `existsNoRetry == 1` for object "field.address2" TextField`
+    t =    36.74s         Checking existence of `"field.address2" TextField`
+    t =    36.85s         Capturing element debug description
+    t =    37.68s     Checking `Expect predicate `existsNoRetry == 1` for object "field.address2" TextField`
+    t =    37.68s         Checking existence of `"field.address2" TextField`
+    t =    37.77s         Capturing element debug description
+    t =    38.68s     Checking `Expect predicate `existsNoRetry == 1` for object "field.address2" TextField`
+    t =    38.68s         Checking existence of `"field.address2" TextField`
+    t =    38.79s         Capturing element debug description
+    t =    38.79s     Checking existence of `"field.address2" TextField`
+    t =    38.89s Collecting debug information to assist test failure triage
+    t =    38.89s     Requesting snapshot of accessibility hierarchy for app with pid 13186
+    t =    39.07s Swipe up Target Application 'app.personal.dropfill'
+    t =    39.07s     Wait for app.personal.dropfill to idle
+    t =    39.08s     Find the Target Application 'app.personal.dropfill'
+    t =    39.16s     Check for interrupting elements affecting "DropFill" Application
+    t =    39.26s         Wait for com.apple.springboard to idle
+    t =    39.34s     Synthesize event
+    t =    39.79s     Wait for app.personal.dropfill to idle
+    t =    42.15s Checking existence of `"field.address2" TextField`
+    t =    42.36s Find the "field.address2" TextField
+    t =    42.51s Checking existence of `"상세주소" StaticText`
+    t =    42.63s Tap "field.address2" TextField
+    t =    42.63s     Wait for app.personal.dropfill to idle
+    t =    42.64s     Find the "field.address2" TextField
+    t =    42.77s     Check for interrupting elements affecting "field.address2" TextField
+    t =    42.87s         Wait for com.apple.springboard to idle
+    t =    42.94s     Synthesize event
+    t =    43.26s     Wait for app.personal.dropfill to idle
+<unknown>:0: warning: -[DropFillUITests.SettingsUITests testDetailAddressEntryPersistsAndFills] : Invalid frame dimension (negative or non-finite).
+    t =    46.36s Type '1' into "field.address2" TextField
+    t =    46.37s     Wait for app.personal.dropfill to idle
+    t =    47.44s     Find the "field.address2" TextField
+    t =    48.89s     Check for interrupting elements affecting "field.address2" TextField
+    t =    49.04s         Wait for com.apple.springboard to idle
+    t =    49.23s     Synthesize event
+    t =    49.50s     Wait for app.personal.dropfill to idle
+    t =    49.69s Type '0' into "field.address2" TextField
+    t =    49.69s     Wait for app.personal.dropfill to idle
+    t =    49.70s     Find the "field.address2" TextField
+    t =    52.25s     Check for interrupting elements affecting "field.address2" TextField
+    t =    52.86s         Wait for com.apple.springboard to idle
+    t =    53.12s     Synthesize event
+    t =    53.90s     Wait for app.personal.dropfill to idle
+    t =    54.13s Type '1' into "field.address2" TextField
+    t =    54.13s     Wait for app.personal.dropfill to idle
+    t =    54.15s     Find the "field.address2" TextField
+    t =    55.55s     Check for interrupting elements affecting "field.address2" TextField
+    t =    56.39s         Wait for com.apple.springboard to idle
+    t =    56.51s     Synthesize event
+    t =    56.95s     Wait for app.personal.dropfill to idle
+    t =    57.09s Type '동' into "field.address2" TextField
+    t =    57.09s     Wait for app.personal.dropfill to idle
+    t =    57.10s     Find the "field.address2" TextField
+    t =    58.52s     Check for interrupting elements affecting "field.address2" TextField
+    t =    59.10s         Wait for com.apple.springboard to idle
+    t =    59.20s     Synthesize event
+    t =    59.52s     Wait for app.personal.dropfill to idle
+    t =    59.67s Type ' ' into "field.address2" TextField
+    t =    59.67s     Wait for app.personal.dropfill to idle
+    t =    59.69s     Find the "field.address2" TextField
+    t =    60.35s     Check for interrupting elements affecting "field.address2" TextField
+    t =    60.69s         Wait for com.apple.springboard to idle
+    t =    60.78s     Synthesize event
+    t =    61.20s     Wait for app.personal.dropfill to idle
+    t =    61.34s Type '1' into "field.address2" TextField
+    t =    61.34s     Wait for app.personal.dropfill to idle
+    t =    61.35s     Find the "field.address2" TextField
+    t =    63.39s     Check for interrupting elements affecting "field.address2" TextField
+    t =    64.38s         Wait for com.apple.springboard to idle
+    t =    64.52s     Synthesize event
+    t =    64.83s     Wait for app.personal.dropfill to idle
+    t =    64.98s Type '0' into "field.address2" TextField
+    t =    64.98s     Wait for app.personal.dropfill to idle
+    t =    64.99s     Find the "field.address2" TextField
+    t =    65.29s     Check for interrupting elements affecting "field.address2" TextField
+    t =    65.55s         Wait for com.apple.springboard to idle
+    t =    65.66s     Synthesize event
+    t =    66.00s     Wait for app.personal.dropfill to idle
+    t =    66.13s Type '0' into "field.address2" TextField
+    t =    66.13s     Wait for app.personal.dropfill to idle
+    t =    66.14s     Find the "field.address2" TextField
+    t =    66.31s     Check for interrupting elements affecting "field.address2" TextField
+    t =    66.61s         Wait for com.apple.springboard to idle
+    t =    66.73s     Synthesize event
+    t =    67.11s     Wait for app.personal.dropfill to idle
+    t =    67.25s Type '1' into "field.address2" TextField
+    t =    67.25s     Wait for app.personal.dropfill to idle
+    t =    67.26s     Find the "field.address2" TextField
+    t =    67.45s     Check for interrupting elements affecting "field.address2" TextField
+    t =    67.67s         Wait for com.apple.springboard to idle
+    t =    67.77s     Synthesize event
+    t =    68.07s     Wait for app.personal.dropfill to idle
+    t =    68.20s Type '호' into "field.address2" TextField
+    t =    68.20s     Wait for app.personal.dropfill to idle
+    t =    68.21s     Find the "field.address2" TextField
+    t =    70.03s     Check for interrupting elements affecting "field.address2" TextField
+    t =    70.37s         Wait for com.apple.springboard to idle
+    t =    70.51s     Synthesize event
+    t =    70.94s     Wait for app.personal.dropfill to idle
+    t =    71.16s Find the "field.address2" TextField
+    t =    71.70s Find the "field.address2" TextField
+    t =    72.04s Checking existence of `"완료" Button`
+    t =    73.45s Tap "완료" Button
+    t =    73.45s     Wait for app.personal.dropfill to idle
+    t =    73.46s     Find the "완료" Button
+    t =    74.10s     Check for interrupting elements affecting "완료" Button
+    t =    74.34s         Wait for com.apple.springboard to idle
+    t =    74.47s     Synthesize event
+    t =    74.90s     Wait for app.personal.dropfill to idle
+    t =    75.42s Waiting 3.0s for "addressPreview" StaticText to exist
+    t =    76.47s     Checking `Expect predicate `existsNoRetry == 1` for object "addressPreview" StaticText`
+    t =    76.48s         Checking existence of `"addressPreview" StaticText`
+    t =    76.75s Find the "addressPreview" StaticText
+    t =    76.94s Find the "addressPreview" StaticText
+    t =    77.40s Added attachment named '1-settings-entered'
+    t =    77.42s Waiting 3.0s for "fillEnglish" Button to exist
+    t =    78.45s     Checking `Expect predicate `existsNoRetry == 1` for object "fillEnglish" Button`
+    t =    78.45s         Checking existence of `"fillEnglish" Button`
+    t =    78.69s         Capturing element debug description
+    t =    79.51s     Checking `Expect predicate `existsNoRetry == 1` for object "fillEnglish" Button`
+    t =    79.51s         Checking existence of `"fillEnglish" Button`
+    t =    79.69s         Capturing element debug description
+    t =    80.43s     Checking `Expect predicate `existsNoRetry == 1` for object "fillEnglish" Button`
+    t =    80.43s         Checking existence of `"fillEnglish" Button`
+    t =    80.64s         Capturing element debug description
+    t =    80.64s     Checking existence of `"fillEnglish" Button`
+    t =    80.75s Collecting debug information to assist test failure triage
+    t =    80.75s     Requesting snapshot of accessibility hierarchy for app with pid 13186
+    t =    80.96s Swipe up Target Application 'app.personal.dropfill'
+    t =    80.96s     Wait for app.personal.dropfill to idle
+    t =    80.97s     Find the Target Application 'app.personal.dropfill'
+    t =    81.07s     Check for interrupting elements affecting "DropFill" Application
+    t =    81.20s         Wait for com.apple.springboard to idle
+    t =    81.35s     Synthesize event
+    t =    81.83s     Wait for app.personal.dropfill to idle
+    t =    84.04s Checking existence of `"fillEnglish" Button`
+    t =    84.31s Find the "fillEnglish" Button
+    t =    84.50s Tap "fillEnglish" Button
+    t =    84.50s     Wait for app.personal.dropfill to idle
+    t =    84.50s     Find the "fillEnglish" Button
+    t =    84.64s     Check for interrupting elements affecting "fillEnglish" Button
+    t =    84.78s         Wait for com.apple.springboard to idle
+    t =    84.93s     Synthesize event
+    t =    85.28s     Wait for app.personal.dropfill to idle
+    t =    85.73s Waiting 3.0s for "field.address2En" TextField to exist
+    t =    86.78s     Checking `Expect predicate `existsNoRetry == 1` for object "field.address2En" TextField`
+    t =    86.79s         Checking existence of `"field.address2En" TextField`
+    t =    87.08s Find the "field.address2En" TextField
+    t =    87.25s Find the "field.address2En" TextField
+    t =    87.39s Find the "field.address1En" TextField
+    t =    87.57s Waiting 3.0s for "englishPreview" StaticText to exist
+    t =    88.59s     Checking `Expect predicate `existsNoRetry == 1` for object "englishPreview" StaticText`
+    t =    88.59s         Checking existence of `"englishPreview" StaticText`
+    t =    88.73s Find the "englishPreview" StaticText
+    t =    89.26s Added attachment named '1b-settings-english'
+    t =    89.27s Terminate app.personal.dropfill:13186
+2026-11-29 14:05:36.551 xcodebuild[11734:44474] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-11-29 14:05:36.552 xcodebuild[11734:44474] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-11-29 14:05:36.553 xcodebuild[11734:44474] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-11-29 14:05:36.554 xcodebuild[11734:44474] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-11-29 14:05:36.677 xcodebuild[11734:44474] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-11-29 14:05:36.678 xcodebuild[11734:44474] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+    t =    90.33s Open app.personal.dropfill
+    t =    90.33s     Launch app.personal.dropfill
+2026-11-29 14:05:38.040 xcodebuild[11734:44474] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-11-29 14:05:38.040 xcodebuild[11734:44474] [MT] IDELaunchParametersSnapshot: no debugger version
+2026-11-29 14:05:38.155 xcodebuild[11734:44474] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-11-29 14:05:38.155 xcodebuild[11734:44474] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+    t =    92.56s         Setting up automation session
+    t =    99.47s         Wait for app.personal.dropfill to idle
+    t =   102.53s Waiting 5.0s for "설정" Button to exist
+    t =   103.54s     Checking `Expect predicate `existsNoRetry == 1` for object "설정" Button`
+    t =   103.54s         Checking existence of `"설정" Button`
+    t =   105.02s         Capturing element debug description
+    t =   105.54s     Checking `Expect predicate `existsNoRetry == 1` for object "설정" Button`
+    t =   105.54s         Checking existence of `"설정" Button`
+    t =   105.59s         Capturing element debug description
+    t =   106.62s     Checking `Expect predicate `existsNoRetry == 1` for object "설정" Button`
+    t =   106.62s         Checking existence of `"설정" Button`
+    t =   106.94s         Capturing element debug description
+    t =   107.54s     Checking `Expect predicate `existsNoRetry == 1` for object "설정" Button`
+    t =   107.54s         Checking existence of `"설정" Button`
+    t =   107.84s         Capturing element debug description
+    t =   107.84s     Checking existence of `"설정" Button`
+    t =   107.92s Collecting debug information to assist test failure triage
+    t =   107.92s     Requesting snapshot of accessibility hierarchy for app with pid 14747
+    t =   108.05s Tap "설정" Button
+    t =   108.05s     Wait for app.personal.dropfill to idle
+    t =   108.05s     Find the "설정" Button
+    t =   108.29s     Check for interrupting elements affecting "gearshape" Button
+    t =   108.57s         Wait for com.apple.springboard to idle
+    t =   108.69s     Synthesize event
+    t =   109.08s     Wait for app.personal.dropfill to idle
+    t =   111.24s Waiting 3.0s for "field.address2" TextField to exist
+    t =   112.29s     Checking `Expect predicate `existsNoRetry == 1` for object "field.address2" TextField`
+    t =   112.29s         Checking existence of `"field.address2" TextField`
+    t =   112.55s         Capturing element debug description
+    t =   113.25s     Checking `Expect predicate `existsNoRetry == 1` for object "field.address2" TextField`
+    t =   113.25s         Checking existence of `"field.address2" TextField`
+    t =   113.35s         Capturing element debug description
+    t =   114.25s     Checking `Expect predicate `existsNoRetry == 1` for object "field.address2" TextField`
+    t =   114.25s         Checking existence of `"field.address2" TextField`
+    t =   114.36s         Capturing element debug description
+    t =   114.36s     Checking existence of `"field.address2" TextField`
+    t =   114.44s Collecting debug information to assist test failure triage
+    t =   114.45s     Requesting snapshot of accessibility hierarchy for app with pid 14747
+    t =   114.60s Swipe up Target Application 'app.personal.dropfill'
+    t =   114.60s     Wait for app.personal.dropfill to idle
+    t =   114.60s     Find the Target Application 'app.personal.dropfill'
+    t =   114.68s     Check for interrupting elements affecting "DropFill" Application
+    t =   114.76s         Wait for com.apple.springboard to idle
+    t =   114.85s     Synthesize event
+    t =   115.32s     Wait for app.personal.dropfill to idle
+    t =   117.58s Checking existence of `"field.address2" TextField`
+    t =   117.74s Find the "field.address2" TextField
+    t =   117.90s Find the "field.address2" TextField
+    t =   118.04s Waiting 3.0s for "field.address2En" TextField to exist
+    t =   119.08s     Checking `Expect predicate `existsNoRetry == 1` for object "field.address2En" TextField`
+    t =   119.08s         Checking existence of `"field.address2En" TextField`
+    t =   119.20s         Capturing element debug description
+    t =   120.05s     Checking `Expect predicate `existsNoRetry == 1` for object "field.address2En" TextField`
+    t =   120.05s         Checking existence of `"field.address2En" TextField`
+    t =   120.17s         Capturing element debug description
+    t =   121.04s     Checking `Expect predicate `existsNoRetry == 1` for object "field.address2En" TextField`
+    t =   121.04s         Checking existence of `"field.address2En" TextField`
+    t =   121.16s         Capturing element debug description
+    t =   121.16s     Checking existence of `"field.address2En" TextField`
+    t =   121.24s Collecting debug information to assist test failure triage
+    t =   121.24s     Requesting snapshot of accessibility hierarchy for app with pid 14747
+    t =   121.38s Swipe up Target Application 'app.personal.dropfill'
+    t =   121.38s     Wait for app.personal.dropfill to idle
+    t =   121.39s     Find the Target Application 'app.personal.dropfill'
+    t =   121.46s     Check for interrupting elements affecting "DropFill" Application
+    t =   121.56s         Wait for com.apple.springboard to idle
+    t =   121.65s     Synthesize event
+    t =   122.11s     Wait for app.personal.dropfill to idle
+    t =   124.28s Checking existence of `"field.address2En" TextField`
+    t =   124.62s Find the "field.address2En" TextField
+    t =   124.79s Find the "field.address2En" TextField
+    t =   125.19s Added attachment named '2-settings-after-relaunch'
+    t =   125.21s Waiting 5.0s for "Supreme" Button to exist
+    t =   126.21s     Checking `Expect predicate `existsNoRetry == 1` for object "Supreme" Button`
+    t =   126.22s         Checking existence of `"Supreme" Button`
+    t =   126.37s         Capturing element debug description
+    t =   127.22s     Checking `Expect predicate `existsNoRetry == 1` for object "Supreme" Button`
+    t =   127.22s         Checking existence of `"Supreme" Button`
+    t =   127.33s         Capturing element debug description
+    t =   128.25s     Checking `Expect predicate `existsNoRetry == 1` for object "Supreme" Button`
+    t =   128.26s         Checking existence of `"Supreme" Button`
+    t =   128.42s         Capturing element debug description
+    t =   129.27s     Checking `Expect predicate `existsNoRetry == 1` for object "Supreme" Button`
+    t =   129.27s         Checking existence of `"Supreme" Button`
+    t =   129.41s         Capturing element debug description
+    t =   130.22s     Checking `Expect predicate `existsNoRetry == 1` for object "Supreme" Button`
+    t =   130.22s         Checking existence of `"Supreme" Button`
+    t =   130.32s         Capturing element debug description
+    t =   130.32s     Checking existence of `"Supreme" Button`
+    t =   130.43s Collecting debug information to assist test failure triage
+    t =   130.43s     Requesting snapshot of accessibility hierarchy for app with pid 14747
+    t =   130.59s Tap "Supreme" Button
+    t =   130.59s     Wait for app.personal.dropfill to idle
+    t =   130.60s     Find the "Supreme" Button
+    t =   130.77s     Check for interrupting elements affecting "s.square.fill" Button
+    t =   130.87s         Wait for com.apple.springboard to idle
+    t =   130.97s     Synthesize event
+    t =   131.38s     Wait for app.personal.dropfill to idle
+    t =   133.13s Waiting 15.0s for WebView (First Match) to exist
+    t =   134.15s     Checking `Expect predicate `existsNoRetry == 1` for object WebView (First Match)`
+    t =   134.16s         Checking existence of `WebView (First Match)`
+    t =   134.24s Waiting 15.0s for "상세주소" TextField to exist
+    t =   135.28s     Checking `Expect predicate `existsNoRetry == 1` for object "상세주소" TextField`
+    t =   135.28s         Checking existence of `"상세주소" TextField`
+    t =   135.43s Checking existence of `"상세주소" TextField`
+    t =   136.55s Checking `Expect predicate `value == "101-dong 1001-ho"` for object "상세주소" TextField`
+    t =   136.56s     Find the "상세주소" TextField
+    t =   137.01s Added attachment named '3-supreme-english'
+    t =   137.02s Checking existence of `"PAID" StaticText`
+    t =   137.13s Waiting 5.0s for "Palace" Button to exist
+    t =   138.17s     Checking `Expect predicate `existsNoRetry == 1` for object "Palace" Button`
+    t =   138.17s         Checking existence of `"Palace" Button`
+    t =   138.34s         Capturing element debug description
+    t =   139.16s     Checking `Expect predicate `existsNoRetry == 1` for object "Palace" Button`
+    t =   139.16s         Checking existence of `"Palace" Button`
+    t =   139.27s         Capturing element debug description
+    t =   140.19s     Checking `Expect predicate `existsNoRetry == 1` for object "Palace" Button`
+    t =   140.19s         Checking existence of `"Palace" Button`
+    t =   140.31s         Capturing element debug description
+    t =   141.14s     Checking `Expect predicate `existsNoRetry == 1` for object "Palace" Button`
+    t =   141.14s         Checking existence of `"Palace" Button`
+    t =   141.29s         Capturing element debug description
+    t =   142.14s     Checking `Expect predicate `existsNoRetry == 1` for object "Palace" Button`
+    t =   142.14s         Checking existence of `"Palace" Button`
+    t =   142.24s         Capturing element debug description
+    t =   142.24s     Checking existence of `"Palace" Button`
+    t =   142.42s Collecting debug information to assist test failure triage
+    t =   142.42s     Requesting snapshot of accessibility hierarchy for app with pid 14747
+    t =   142.55s Tap "Palace" Button
+    t =   142.55s     Wait for app.personal.dropfill to idle
+    t =   142.55s     Find the "Palace" Button
+    t =   142.78s     Check for interrupting elements affecting "triangle" Button
+    t =   142.90s         Wait for com.apple.springboard to idle
+    t =   143.05s     Synthesize event
+    t =   143.52s     Wait for app.personal.dropfill to idle
+    t =   144.73s Waiting 15.0s for WebView (First Match) to exist
+    t =   145.75s     Checking `Expect predicate `existsNoRetry == 1` for object WebView (First Match)`
+    t =   145.75s         Checking existence of `WebView (First Match)`
+    t =   145.88s Waiting 15.0s for "상세주소" TextField to exist
+    t =   146.92s     Checking `Expect predicate `existsNoRetry == 1` for object "상세주소" TextField`
+    t =   146.92s         Checking existence of `"상세주소" TextField`
+    t =   147.17s Checking existence of `"상세주소" TextField`
+    t =   148.32s Checking `Expect predicate `value == "101동 1001호"` for object "상세주소" TextField`
+    t =   148.32s     Find the "상세주소" TextField
+    t =   148.72s Added attachment named '4-palace-korean'
+    t =   148.72s Checking existence of `"PAID" StaticText`
+    t =   148.83s Tear Down
+Test Case '-[DropFillUITests.SettingsUITests testDetailAddressEntryPersistsAndFills]' passed (149.215 seconds).
+Test Suite 'SettingsUITests' passed at 2026-11-29 14:06:36.232.
+	 Executed 1 test, with 0 failures (0 unexpected) in 149.215 (149.228) seconds
+Test Suite 'DropFillUITests.xctest' passed at 2026-11-29 14:06:36.233.
+	 Executed 1 test, with 0 failures (0 unexpected) in 149.215 (149.230) seconds
+Test Suite 'All tests' passed at 2026-11-29 14:06:36.234.
+	 Executed 1 test, with 0 failures (0 unexpected) in 149.215 (149.235) seconds
+2026-11-29 14:06:36.597 xcodebuild[11734:44474] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-11-29 14:06:36.597 xcodebuild[11734:44474] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-11-29 14:06:36.599 xcodebuild[11734:44474] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-11-29 14:06:36.599 xcodebuild[11734:44474] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-11-29 14:06:36.606 xcodebuild[11734:44474] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-11-29 14:06:36.607 xcodebuild[11734:44474] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-11-29 14:06:37.190 xcodebuild[11734:44474] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-11-29 14:06:37.190 xcodebuild[11734:44474] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-11-29 14:06:37.190 xcodebuild[11734:44474] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-11-29 14:06:37.190 xcodebuild[11734:44474] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-11-29 14:06:37.205 xcodebuild[11734:44474] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-11-29 14:06:37.205 xcodebuild[11734:44474] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-11-29 14:07:22.639 xcodebuild[11734:44474] [MT] IDETestOperationsObserverDebug: 403.717 elapsed -- Testing started completed.
+2026-11-29 14:07:22.639 xcodebuild[11734:44474] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-11-29 14:07:22.639 xcodebuild[11734:44474] [MT] IDETestOperationsObserverDebug: 403.717 sec, +403.717 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/VPNGateFinder/VPNGateFinder/simbuild/Logs/Test/Test-DropFill-2026.11.29_14-00-38-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
