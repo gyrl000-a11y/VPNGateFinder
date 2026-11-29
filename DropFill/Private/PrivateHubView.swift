@@ -1,3 +1,4 @@
+import LocalAIKit
 import SwiftData
 import SwiftUI
 
@@ -34,6 +35,11 @@ struct PrivateHubView: View {
                         }
                         NavigationLink { PacerLauncher() } label: {
                             HubRow(icon: "metronome", title: "리듬 페이스 메이커", subtitle: "점진 가속 · 파도 · 랜덤 · 임계점 브레이크")
+                        }
+                    }
+                    Section {
+                        NavigationLink { LocalAIHubView() } label: {
+                            HubRow(icon: "cpu", title: "로컬 AI", subtitle: "오프라인 대화 · 시나리오 · 이미지 생성")
                         }
                     }
                     Section {

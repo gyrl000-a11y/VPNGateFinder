@@ -278,6 +278,24 @@ public final class A20FilmPipeline: @unchecked Sendable {
         return try ciContext.heif10Representation(of: result, colorSpace: p3, options: [:])
     }
 
+    /// 이미 있는 사진(예: 로컬 이미지 생성 결과)에 같은 필름 현상을 입힘 → 10-bit HEIF
+    public func develop(image cg: CGImage, preset: FilmPreset) async throws -> Data {
+        try prepareHeap()
+        let img = CIImage(cgImage: cg)
+        let w = cg.width, h = cg.height
+        guard let linear = CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3),
+              let p3 = CGColorSpace(name: CGColorSpace.displayP3) else { throw PipelineError.encode }
+        let src = try makeTexture(w, h)
+        let out = try makeTexture(w, h)
+        guard let cb = queue.makeCommandBuffer() else { throw PipelineError.heap }
+        cb.label = "film develop image"
+        ciContext.render(img, to: src, commandBuffer: cb, bounds: img.extent, colorSpace: linear)
+        try encodeDevelop(cb, source: src, output: out, preset: preset, seed: Float.random(in: 0..<1000), swirl: 0)
+        try await Self.commit(cb)
+        guard let result = Self.image(from: out, colorSpace: p3) else { throw PipelineError.encode }
+        return try ciContext.heif10Representation(of: result, colorSpace: p3, options: [:])
+    }
+
     /// Metal 텍스처(위쪽이 0행) → Core Image(아래쪽이 원점). 단위 테스트가 위아래 방향을 검사한다
     public static func image(from texture: MTLTexture, colorSpace: CGColorSpace, properties: [String: Any] = [:]) -> CIImage? {
         CIImage(mtlTexture: texture, options: [.colorSpace: colorSpace, .properties: properties])?.oriented(.downMirrored)

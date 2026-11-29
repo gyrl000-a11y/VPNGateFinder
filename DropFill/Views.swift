@@ -1,4 +1,5 @@
 import FilmCameraKit
+import LocalAIKit
 import SwiftUI
 import UIKit
 
@@ -20,6 +21,8 @@ struct DropFillApp: App {
             .onChange(of: phase) { _, p in
                 if p == .background {
                     PrivacyLock.shared.lock()
+                    // 백그라운드에서 GPU 메모리를 쥐고 있으면 iOS가 앱을 바로 종료함
+                    OnDeviceModelSession.shared.unloadAll()
                     CookieKeeper.save()
                     // 잠깐이라도 더 살아 있도록 (iOS가 약 30초 허용)
                     bgTask = UIApplication.shared.beginBackgroundTask {

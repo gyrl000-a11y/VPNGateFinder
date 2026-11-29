@@ -1,5 +1,6 @@
 import AppIntents
 import FilmCameraKit
+import LocalAIKit
 import Observation
 import SwiftUI
 
@@ -8,7 +9,13 @@ import SwiftUI
 @Observable
 final class CameraRouter {
     static let shared = CameraRouter()
-    var presented = false
+    /// 카메라를 열기 전에 로컬 AI 모델을 메모리에서 내림 (GPU 힙과 동시에 올리지 않음)
+    var presented = false {
+        didSet {
+            guard presented != oldValue else { return }
+            if presented { OnDeviceModelSession.shared.enterFilmCamera() } else { OnDeviceModelSession.shared.leaveFilmCamera() }
+        }
+    }
 
     /// 커스텀 필름 프리셋은 앱 샌드박스 JSON 하나에
     static let storage = FileFilmStorage(directory:

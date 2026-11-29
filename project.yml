@@ -6,11 +6,13 @@ options:
 packages:
   FilmCameraKit:
     path: Packages/FilmCameraKit
+  LocalAIKit:
+    path: Packages/LocalAIKit
 settings:
   base:
     # 버전은 여기 한 곳에서만 올린다 (앱과 키보드 확장이 같은 값을 써야 함)
-    MARKETING_VERSION: "2.5"
-    CURRENT_PROJECT_VERSION: "18"
+    MARKETING_VERSION: "2.6"
+    CURRENT_PROJECT_VERSION: "19"
 targets:
   DropFill:
     type: application
@@ -21,6 +23,7 @@ targets:
     dependencies:
       - target: DropFillKeyboard
       - package: FilmCameraKit
+      - package: LocalAIKit
     info:
       path: DropFill/Info.plist
       properties:
@@ -90,6 +93,7 @@ targets:
     dependencies:
       - target: DropFill
       - package: FilmCameraKit
+      - package: LocalAIKit
     settings:
       base:
         GENERATE_INFOPLIST_FILE: "YES"

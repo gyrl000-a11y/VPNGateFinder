@@ -39,6 +39,16 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 - 필름 룩은 자체 제작(`FilmLUT`, 특정 필름 제품 LUT 금지). 커스텀 프리셋은 `FileFilmStorage`(Application Support/FilmCamera JSON).
 - 시뮬레이터에 카메라가 없어 촬영·조리개·Camera Control 동작은 실기기에서만 확인 가능. CI는 컴파일·셰이더·계산만 검증한다.
 
+## 로컬 AI (`Packages/LocalAIKit`, v2.6)
+
+- 사용자 명세 `ios_personal_superapp_phase4_spec.md`(바탕화면, 저장소에는 없음). Swift 6 모드, iOS 27. 의존: mlx-swift 0.33, mlx-swift-lm 3.33(MLXLLM), swift-transformers(토크나이저).
+- `StableDiffusionMLX` 타깃은 mlx-swift-examples의 StableDiffusion(MIT)을 가져와 **로컬 폴더에서만** 읽게 고친 것 (Swift 5 모드, 다운로드 코드 제거). 생성 루프는 같은 타깃의 `LocalDiffusionRunner`에서 돌리고 밖으로는 CGImage·HEIC만 낸다.
+- `OnDeviceModelSession.shared`: LLM · 이미지 모델 · 필름 카메라 GPU 힙을 **동시에 올리지 않는다**. 카메라 열기(`CameraRouter.presented`)·백그라운드·메모리 경고·화면 나감에서 `unloadAll()`. MLX를 안 썼으면 `clearCache`도 부르지 않는다(시뮬레이터에서 Metal을 깨우지 않게).
+- 모델 가중치는 앱에 넣지 않는다: 파일 앱 폴더 가져오기 또는 Hugging Face 1회 다운로드 → `Application Support/Vault/AIModels/{LLM,Diffusion}/<UUID>`. 생성 이미지는 `Vault/Generated/*.heic` (사진 앱에 저장하지 않음, 백업 제외).
+- Qwen3 생각 모드는 기본 끔(`additionalContext["enable_thinking"]`). 휘발성 대화는 DB에 쓰지 않는다.
+- 백업(`BackupPayload`)에는 프리셋·대화만 넣는다 (휘발성 세션·모델·이미지 파일 제외).
+- 시뮬레이터에선 MLX가 돌지 않아 CI는 컴파일·저장·백업·폴더 판별만 검사한다. 실제 생성 속도·메모리는 실기기에서 확인.
+
 ## 디자인 (Liquid Glass, iOS 27)
 
 - 유리(`glassEffect`, `.buttonStyle(.glass/.glassProminent)`, `GlassEffectContainer`)는 **떠 있는 컨트롤 층에만** 쓴다: 브라우저 도구 막대, 대기열 띠, 토스트, 화면 아래 행동 버튼. 내용(목록·달력·통계)에는 쓰지 않는다.

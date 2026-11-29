@@ -1,4 +1,5 @@
 import Foundation
+import LocalAIKit
 import SwiftData
 
 /// 생리 시작/종료 기록
@@ -60,7 +61,7 @@ enum PrivateStore {
         PFMTSessionLog.self, EdgingSessionLog.self, TrainerSettings.self,
         LibidoLog.self, EnergySaveConfig.self,
         BackupSettings.self, RhythmPresetConfig.self, ChallengeSessionLog.self,
-    ]
+    ] + LocalAIModels.all
 
     static let container: ModelContainer? = {
         do {

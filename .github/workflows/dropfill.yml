@@ -77,11 +77,12 @@ jobs:
           xcrun simctl list devices | grep "$UDID" | tee out/simulator.txt
 
       - name: Build for testing (simulator)
-        timeout-minutes: 25
+        # MLX(C++·Metal) 첫 빌드가 길어서 넉넉히
+        timeout-minutes: 45
         run: |
           set -o pipefail
           mkdir -p out/shots
-          xcodebuild build-for-testing -project DropFill.xcodeproj -scheme DropFill             -destination "id=$UDID" -derivedDataPath simbuild             CODE_SIGNING_ALLOWED=NO 2>&1 | tee out/build-test.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)|TEST BUILD" || true
+          xcodebuild build-for-testing -project DropFill.xcodeproj -scheme DropFill -skipMacroValidation -skipPackagePluginValidation             -destination "id=$UDID" -derivedDataPath simbuild             CODE_SIGNING_ALLOWED=NO 2>&1 | tee out/build-test.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)|TEST BUILD" || true
           grep -q "TEST BUILD SUCCEEDED" out/build-test.log
 
       # 테스트 하나가 멈추면 XCTest가 스스로 끊고 어느 테스트인지 남기게 시간 한도를 둔다
@@ -172,6 +173,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project DropFill.xcodeproj -scheme DropFill \
+            -skipMacroValidation -skipPackagePluginValidation \
             -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
