@@ -46,7 +46,7 @@ public final class A20FilmPipeline: @unchecked Sendable {
         guard let d = MTLCreateSystemDefaultDevice(), let q = d.makeCommandQueue() else { throw PipelineError.noDevice }
         device = d
         queue = q
-        library = try Self.libraryLock.withLockUnchecked {
+        let lib: MTLLibrary = try Self.libraryLock.withLockUnchecked {
             if let l = Self.cachedLibrary { return l }
             do {
                 let opts = MTLCompileOptions()
@@ -58,8 +58,10 @@ public final class A20FilmPipeline: @unchecked Sendable {
                 throw PipelineError.compile(error.localizedDescription)
             }
         }
+        library = lib
+        // init 안에서 self를 잡지 않도록 지역 값만 씀
         func kernel(_ name: String) throws -> MTLComputePipelineState {
-            guard let f = library.makeFunction(name: name) else { throw PipelineError.compile(name) }
+            guard let f = lib.makeFunction(name: name) else { throw PipelineError.compile(name) }
             return try d.makeComputePipelineState(function: f)
         }
         downsample = try kernel("halation_downsample")
@@ -68,8 +70,8 @@ public final class A20FilmPipeline: @unchecked Sendable {
         doubleExposure = try kernel("double_exposure")
         swirl = try kernel("swirly_bokeh")
         let rp = MTLRenderPipelineDescriptor()
-        rp.vertexFunction = library.makeFunction(name: "preview_vertex")
-        rp.fragmentFunction = library.makeFunction(name: "preview_fragment")
+        rp.vertexFunction = lib.makeFunction(name: "preview_vertex")
+        rp.fragmentFunction = lib.makeFunction(name: "preview_fragment")
         rp.colorAttachments[0].pixelFormat = pixelFormat
         previewPipeline = try d.makeRenderPipelineState(descriptor: rp)
         ciContext = CIContext(mtlCommandQueue: q, options: [.workingFormat: CIFormat.RGBAh, .cacheIntermediates: false])
