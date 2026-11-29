@@ -22,7 +22,8 @@ jobs:
           node js/gatetest.js .
 
   ios:
-    runs-on: macos-latest
+    # iOS 27 SDK (Liquid Glass 최신 모양)가 있는 Xcode 27 이미지
+    runs-on: xcode-27
     needs: js-tests
     steps:
       - uses: actions/checkout@v4

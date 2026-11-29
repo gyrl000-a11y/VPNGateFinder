@@ -4,6 +4,15 @@ Supreme KR · Palace KR 모바일 사이트용 개인 iOS 앱. WKWebView 브라�
 장바구니 담기 → 체크아웃 자동 이동 → 연락처·배송지·카드·통관 정보 자동입력까지 해 준다.
 사용자 혼자 쓰는 앱이고, 출시하지 않고 무료 Apple ID로 SideStore/Sideloadly 사이드로드한다.
 사이드로드 슬롯이 적어서 이 앱을 '슈퍼앱'처럼 키운다: v2.0부터 클립보드 기록(최대 50개) + 클립보드 키보드(DropFill Clip)가 들어 있다.
+v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, Face ID로 잠긴 **개인 탭**이 있다 (모듈 1: 주기 레이더).
+개인 탭 기능 명세는 사용자가 준 `ios_personal_superapp_spec.md`(모듈 1~4, 사용자 PC 바탕화면에 있고 저장소에는 없음)를 따른다. 단, 알림 문구는 **돌려 말하지 않고 있는 그대로** 쓴다 (사용자 요청).
+
+## 디자인 (Liquid Glass, iOS 27)
+
+- 유리(`glassEffect`, `.buttonStyle(.glass/.glassProminent)`, `GlassEffectContainer`)는 **떠 있는 컨트롤 층에만** 쓴다: 브라우저 도구 막대, 대기열 띠, 토스트, 화면 아래 행동 버튼. 내용(목록·달력·통계)에는 쓰지 않는다.
+- 내용은 기본 `List`/`Form`(insetGrouped), SF Symbols, 시스템 글꼴·색을 쓴다. 그라데이션 카드, 이모지 장식, '곧 추가됩니다' 자리표시 같은 AI 티 나는 요소 금지.
+- 탭 막대는 시스템 것(`Tab` API) + `.tabBarMinimizeBehavior(.onScrollDown)` (UI 테스트 중엔 `.never`).
+- 문구는 짧은 한국어, 존댓말 '~요'.
 
 ## 공개 저장소 주의
 
@@ -46,6 +55,21 @@ Supreme KR · Palace KR 모바일 사이트용 개인 iOS 앱. WKWebView 브라�
 | `DropFillKeyboard/KeyboardViewController.swift` | 키보드 확장 "DropFill Clip": 기록을 눌러 입력, 열릴 때 클립보드 저장 |
 | `*.entitlements` | App Group `group.app.personal.dropfill` (앱·키보드 둘 다) |
 | `project.yml` | XcodeGen 설정 (CI에서 `xcodegen generate`) |
+
+## 개인 탭 규칙
+
+| 파일 | 역할 |
+|---|---|
+| `DropFill/Private/PrivacyLock.swift` | Face ID 잠금(`PrivacyLock`), 잠금 화면(`PrivateSectionGateView`), 앱 전환기 가림막 |
+| `DropFill/Private/PrivateHubView.swift` | 개인 탭 목록. 새 모듈은 여기에 줄로 추가 |
+| `DropFill/Features/CycleRadar/` | 모듈 1: `CycleCalculator`(순수 계산), `CycleModels`(SwiftData + `PrivateStore`), 알림, 화면 |
+
+- 데이터는 SwiftData, `Application Support/Private/private.store`에 저장. 폴더는 iCloud 백업 제외 + `completeUnlessOpen` 보호.
+- 앱이 백그라운드로 가면 다시 잠근다. 잠금을 끌 때도 인증한다.
+- 모델에 칸을 추가할 땐 반드시 기본값을 줘서(SwiftData 가벼운 마이그레이션) 예전 기록이 남게 한다.
+- 계산 규칙은 명세 3.1 그대로(버퍼, 신뢰도, 판정 보류). 바꾸면 `CycleCalculatorTests`도 같이 고친다.
+- 피임 보장이 아니라는 안내 문구를 화면에서 빼지 않는다.
+- 다음 단계: 모듈 2(사이트 목록·격리 브라우저·광고 차단·VPN 감지·보관함·A-B 플레이어), 3(햅틱 트레이너), 4(리비도 스케줄러).
 
 ## 클립보드 기능 규칙
 

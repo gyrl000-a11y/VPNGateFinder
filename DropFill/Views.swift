@@ -18,6 +18,7 @@ struct DropFillApp: App {
         WindowGroup { ContentView() }
             .onChange(of: phase) { p in
                 if p == .background {
+                    PrivacyLock.shared.lock()
                     CookieKeeper.save()
                     // 잠깐이라도 더 살아 있도록 (iOS가 약 30초 허용)
                     bgTask = UIApplication.shared.beginBackgroundTask {
@@ -40,23 +41,33 @@ struct ContentView: View {
     @StateObject private var palace = BrowserModel(site: .palace, autoload: !UITestMode.on)
     // 실행 인자 "-startTab palace" 로 시작 탭 지정 가능 (테스트용)
     @State private var tab = UserDefaults.standard.string(forKey: "startTab") ?? Site.supreme.rawValue
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         TabView(selection: $tab) {
-            BrowserScreen(model: supreme)
-                .tabItem { Label("Supreme", systemImage: "s.square.fill") }
-                .badge(supreme.gate == .none ? nil : Text("!"))
-                .tag(Site.supreme.rawValue)
-            BrowserScreen(model: palace)
-                .tabItem { Label("Palace", systemImage: "triangle") }
-                .badge(palace.gate == .none ? nil : Text("!"))
-                .tag(Site.palace.rawValue)
-            ClipboardView()
-                .tabItem { Label("클립보드", systemImage: "doc.on.clipboard") }
-                .tag("clipboard")
-            SettingsView()
-                .tabItem { Label("설정", systemImage: "gearshape") }
-                .tag("settings")
+            Tab("Supreme", systemImage: "s.square.fill", value: Site.supreme.rawValue) {
+                BrowserScreen(model: supreme)
+            }
+            .badge(supreme.gate == .none ? nil : Text("!"))
+            Tab("Palace", systemImage: "triangle", value: Site.palace.rawValue) {
+                BrowserScreen(model: palace)
+            }
+            .badge(palace.gate == .none ? nil : Text("!"))
+            Tab("클립보드", systemImage: "doc.on.clipboard", value: "clipboard") {
+                ClipboardView()
+            }
+            Tab("개인", systemImage: "lock.fill", value: "private") {
+                PrivateSectionGateView { PrivateHubView() }
+            }
+            Tab("설정", systemImage: "gearshape", value: "settings") {
+                SettingsView()
+            }
+        }
+        // 스크롤하면 탭 막대가 작아져 웹 화면을 넓게 씀 (UI 테스트에선 탭 버튼이 항상 보이게)
+        .tabBarMinimizeBehavior(UITestMode.on ? .never : .onScrollDown)
+        .overlay {
+            // 앱 전환기 스냅샷에 개인 탭 내용이 보이지 않게
+            if tab == "private" && phase != .active { PrivacyCover() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .dropFillFocus)) { n in
             if let site = n.object as? String { tab = site }
@@ -82,75 +93,105 @@ struct BrowserScreen: View {
     @State private var showDiag = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            if let banner = model.gate.banner {
-                VStack(spacing: 2) {
-                    Text(banner).font(.footnote.weight(.bold))
-                    if !model.gateInfo.isEmpty {
-                        Text(model.gateInfo).font(.caption.monospacedDigit())
-                    }
-                }
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .background(model.gate == .captcha ? Color.red : Color.orange)
-            }
-            ZStack(alignment: .top) {
-                WebContainer(view: model.container)
+        WebContainer(view: model.container)
+            .overlay(alignment: .top) {
                 if model.isLoading {
                     ProgressView(value: model.progress)
                         .progressViewStyle(.linear)
                         .tint(.red)
                 }
+            }
+            // 대기열·캡차 띠와 알림 문구는 웹 위에 뜨는 유리 캡슐로
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let banner = model.gate.banner {
+                    VStack(spacing: 2) {
+                        Text(banner).font(.footnote.weight(.bold))
+                        if !model.gateInfo.isEmpty {
+                            Text(model.gateInfo).font(.caption.monospacedDigit())
+                        }
+                    }
+                    .padding(.horizontal, 18).padding(.vertical, 9)
+                    .glassEffect(.regular.tint((model.gate == .captcha ? Color.red : Color.orange).opacity(0.75)),
+                                 in: .capsule)
+                    .padding(.horizontal, 16).padding(.vertical, 6)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .overlay(alignment: .top) {
                 if let t = model.toast {
                     Text(t)
                         .font(.footnote.weight(.semibold))
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(.ultraThinMaterial, in: Capsule())
+                        .padding(.horizontal, 16).padding(.vertical, 9)
+                        .glassEffect(.regular, in: .capsule)
                         .padding(.top, 10)
-                        .transition(.opacity)
+                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
                 }
             }
-            Divider()
-            HStack {
-                bar("chevron.left", enabled: model.canGoBack) { model.guarded("뒤로 가기") { model.goBack() } }
-                bar("chevron.right", enabled: model.canGoForward) { model.guarded("앞으로 가기") { model.goForward() } }
-                bar("arrow.clockwise") { model.guarded("새로고침") { model.reload() } }
-                bar("house") { model.guarded("홈으로 이동") { model.goHome() } }
-                bar("cart") { model.guarded("장바구니로 이동") { model.openCart() } }
+            .safeAreaInset(edge: .bottom, spacing: 0) { toolbar }
+            .animation(.snappy, value: model.toast)
+            .animation(.snappy, value: model.gate)
+            .sheet(isPresented: $showDiag) {
+                DiagSheet(model: model)
+            }
+    }
+
+    /// 화면 아래 떠 있는 유리 도구 막대
+    private var toolbar: some View {
+        GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 8) {
+                HStack(spacing: 0) {
+                    bar("chevron.left", "뒤로", enabled: model.canGoBack) { model.guarded("뒤로 가기") { model.goBack() } }
+                    bar("chevron.right", "앞으로", enabled: model.canGoForward) { model.guarded("앞으로 가기") { model.goForward() } }
+                    bar("arrow.clockwise", "새로고침") { model.guarded("새로고침") { model.reload() } }
+                    bar("house", "홈") { model.guarded("홈으로 이동") { model.goHome() } }
+                    bar("cart", "장바구니") { model.guarded("장바구니로 이동") { model.openCart() } }
+                    bar("wand.and.stars", "다시 채우기") { model.refill() }
+                    if settings.diagMode {
+                        bar("ladybug", "진단") { showDiag = true }
+                            .accessibilityIdentifier("diagButton")
+                    }
+                }
+                .padding(.horizontal, 4)
+                .frame(height: 48)
+                .glassEffect(.regular.interactive(), in: .capsule)
+
+                // 자동 진행: 켜져 있으면 주황 유리로 따로 띄워 상태가 한눈에 보이게
                 Button {
                     settings.autoCheckoutOn.toggle()
                     model.showToast(settings.autoCheckoutOn ? "자동 진행 켬" : "자동 진행 끔")
                 } label: {
                     Image(systemName: settings.autoCheckoutOn ? "bolt.fill" : "bolt.slash")
-                        .foregroundStyle(settings.autoCheckoutOn ? Color.orange : Color.secondary)
-                        .frame(maxWidth: .infinity)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(settings.autoCheckoutOn ? Color.white : Color.secondary)
+                        .frame(width: 48, height: 48)
                 }
-                bar("wand.and.stars") { model.refill() }
-                if settings.diagMode {
-                    bar("ladybug") { showDiag = true }
-                        .accessibilityIdentifier("diagButton")
-                }
+                .glassEffect(settings.autoCheckoutOn ? .regular.tint(.orange).interactive() : .regular.interactive(),
+                             in: .circle)
+                .accessibilityLabel(settings.autoCheckoutOn ? "자동 진행 끄기" : "자동 진행 켜기")
             }
-            .font(.system(size: 18))
-            .frame(height: 44)
-            .padding(.horizontal, 6)
         }
-        .sheet(isPresented: $showDiag) {
-            DiagSheet(model: model)
-        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 6)
+        .padding(.top, 4)
     }
 
-    private func bar(_ icon: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
+    private func bar(_ icon: String, _ label: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon).frame(maxWidth: .infinity)
+            Image(systemName: icon)
+                .font(.system(size: 17, weight: .medium))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .foregroundStyle(enabled ? Color.primary : Color.secondary.opacity(0.5))
         .disabled(!enabled)
+        .accessibilityLabel(label)
     }
 }
 
 struct SettingsView: View {
     @ObservedObject private var s = SettingsStore.shared
+    @ObservedObject private var lock = PrivacyLock.shared
 
     private let regions = ["서울특별시", "부산광역시", "대구광역시", "인천광역시", "광주광역시", "대전광역시",
                            "울산광역시", "세종특별자치시", "경기도", "강원특별자치도", "충청북도", "충청남도",
@@ -320,6 +361,15 @@ struct SettingsView: View {
                 } footer: {
                     Text("결제창이 다른 결제사 도메인이면 여기에 도메인을 넣어야 카드가 채워져요. 예: pay.example.com")
                 }
+                Section {
+                    Toggle("\(lock.methodName) 잠금", isOn: Binding(get: { lock.lockEnabled },
+                                                                  set: { lock.setEnabled($0) }))
+                } header: {
+                    Text("개인 탭")
+                } footer: {
+                    Text("켜 두면 개인 탭을 열 때마다 인증해요. 앱을 나가면 다시 잠기고, 앱 전환기 화면에서도 가려져요. 끌 때도 인증이 필요해요.")
+                }
+
                 Section {
                     Toggle("진단 모드", isOn: $s.diagMode)
                         .accessibilityIdentifier("toggle.diag")
