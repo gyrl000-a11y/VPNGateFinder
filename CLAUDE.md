@@ -20,6 +20,25 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 - 화면 본문(body)에서 `ModelContext.fetch`를 하지 않는다. `@Query`로 받은 목록을 쓴다.
 - 자주 찾는 SwiftData 칸에는 `#Index`를 둔다 (mediaID, 날짜 등).
 
+## iPhone 18 Pro 전용 (v2.5~)
+
+- 사용자 기기는 **iPhone 18 Pro**. 다른 기기 호환은 신경 쓰지 않는다. 12GB RAM·A20 Pro·ProMotion 120Hz 기준으로 최적화한다.
+- `CADisableMinimumFrameDurationOnPhone`로 앱 전체 120Hz. 쇼츠 피드는 앞뒤 2칸(플레이어 5개) 미리 준비.
+- 탭: Supreme · Palace · 카메라 · 개인 · 설정 (6개 이상이면 iOS가 '더 보기'로 숨김). 클립보드 기록은 설정 맨 위 줄로 옮겼다.
+
+## 필름 카메라 (`Packages/FilmCameraKit`, v2.5)
+
+- 사용자 명세 `filmcamerakit_iphone_18_pro.md`(바탕화면, 저장소에는 없음). 로컬 Swift 패키지, **Swift 6 언어 모드**, iOS 27. 앱 본체는 Swift 5 그대로.
+- 진입: 카메라 탭(누르면 전체 화면, 원래 탭으로 돌아감) + `OpenFilmCameraIntent`(액션 버튼·Siri, 확장 없음). 닫으면 세션 정지·MTLHeap 해제.
+- `HardwareCapabilityGuard`: 메인 카메라 포맷의 `min/maxLensAperture` 차이와 48MP 지원으로 판단. 시뮬레이터에선 꺼짐(테스트가 확인).
+- iOS 27 조리개 API: `setExposureModeCustom(lensAperture:duration:iso:)` + `AVCaptureDevice.autoLensAperture/autoExposureDuration/autoISO`(조리개 우선). 포맷의 `supportsExposureModeCustom(...)`로 먼저 확인.
+- 파이프라인 `A20FilmPipeline`: ProRAW(DNG) → `CIRAWFilter`(선명도 0, NR 0.05, 로컬 톤매핑 DR별, boost 0) → 선형 16-bit 텍스처 → 1/4 하이라이트 추출·블러 → `fused_develop` 단일 패스 → 10-bit HEIF(P3) → 사진 앱(추가 전용 권한).
+  - 명세의 'HDR Gain Map'은 쓰지 않는다: ProRAW DNG에는 게인 맵이 없고, 선형 RAW의 1 초과 값이 같은 정보(하이라이트)다.
+  - 셰이더는 `FilmShaders.source` 문자열을 카메라를 열 때 런타임 컴파일(프로세스 캐시). 같은 셰이더를 `FilmCameraTests`가 시뮬레이터 GPU에서 실행해 검증한다.
+  - 텍스처 ↔ Core Image 위아래 방향은 `A20FilmPipeline.image(from:)` 한 곳에서만. 테스트가 뒤집힘을 검사.
+- 필름 룩은 자체 제작(`FilmLUT`, 특정 필름 제품 LUT 금지). 커스텀 프리셋은 `FileFilmStorage`(Application Support/FilmCamera JSON).
+- 시뮬레이터에 카메라가 없어 촬영·조리개·Camera Control 동작은 실기기에서만 확인 가능. CI는 컴파일·셰이더·계산만 검증한다.
+
 ## 디자인 (Liquid Glass, iOS 27)
 
 - 유리(`glassEffect`, `.buttonStyle(.glass/.glassProminent)`, `GlassEffectContainer`)는 **떠 있는 컨트롤 층에만** 쓴다: 브라우저 도구 막대, 대기열 띠, 토스트, 화면 아래 행동 버튼. 내용(목록·달력·통계)에는 쓰지 않는다.
@@ -63,7 +82,7 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 | `DropFill/Address.swift` | 한글 주소 → 영문 자동 변환(로마자) |
 | `DropFill/Session.swift` | 세션 쿠키 저장·복원 |
 | `DropFill/Views.swift` | SwiftUI 화면 |
-| `DropFill/ClipboardView.swift` | 클립보드 탭 (기록 목록·검색·고정·키보드 설정 안내) |
+| `DropFill/ClipboardView.swift` | 클립보드 기록 화면 (설정 맨 위 줄에서 들어감) |
 | `Shared/ClipStore.swift` | 클립보드 기록 저장소. **앱과 키보드가 같이 컴파일**한다 (App Group 폴더의 `clips.json`) |
 | `DropFillKeyboard/KeyboardViewController.swift` | 키보드 확장 "DropFill Clip": 기록을 눌러 입력, 열릴 때 클립보드 저장 |
 | `*.entitlements` | App Group `group.app.personal.dropfill` (앱·키보드 둘 다) |

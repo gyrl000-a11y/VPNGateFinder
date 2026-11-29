@@ -3,11 +3,14 @@ options:
   bundleIdPrefix: app.personal
   deploymentTarget:
     iOS: "27.0"
+packages:
+  FilmCameraKit:
+    path: Packages/FilmCameraKit
 settings:
   base:
     # 버전은 여기 한 곳에서만 올린다 (앱과 키보드 확장이 같은 값을 써야 함)
-    MARKETING_VERSION: "2.4"
-    CURRENT_PROJECT_VERSION: "17"
+    MARKETING_VERSION: "2.5"
+    CURRENT_PROJECT_VERSION: "18"
 targets:
   DropFill:
     type: application
@@ -17,6 +20,7 @@ targets:
       - path: Shared
     dependencies:
       - target: DropFillKeyboard
+      - package: FilmCameraKit
     info:
       path: DropFill/Info.plist
       properties:
@@ -29,6 +33,10 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIBackgroundModes: [audio]
         NSFaceIDUsageDescription: 개인 탭 잠금을 풀 때 Face ID를 써요.
+        NSCameraUsageDescription: 필름 카메라로 사진을 찍을 때 카메라를 써요.
+        NSPhotoLibraryAddUsageDescription: 현상한 필름 사진을 사진 앱에 저장해요.
+        # ProMotion 120Hz로 화면·스크롤·애니메이션을 그리게 함 (iPhone 18 Pro)
+        CADisableMinimumFrameDurationOnPhone: true
         NSAppTransportSecurity:
           NSAllowsArbitraryLoadsInWebContent: true
     settings:
@@ -81,6 +89,7 @@ targets:
       - path: DropFillTests
     dependencies:
       - target: DropFill
+      - package: FilmCameraKit
     settings:
       base:
         GENERATE_INFOPLIST_FILE: "YES"

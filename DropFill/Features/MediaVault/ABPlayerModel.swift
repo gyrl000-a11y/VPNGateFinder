@@ -63,6 +63,7 @@ final class ABPlayerModel: ObservableObject {
         self.mode = mode
         ctx = context
         player.preventsDisplaySleepDuringVideoPlayback = true
+        player.automaticallyWaitsToMinimizeStalling = false   // 기기 안 파일: 버퍼링 대기 없이 바로 재생
         if let t = (try? context.fetch(FetchDescriptor<TrainerSettings>()))?.first {
             cooldownSec = t.cooldownSec
             TrainingCue.apply(t)

@@ -57,6 +57,8 @@ final class ShortsPlayerPool: ObservableObject {
     var boost = false { didSet { if let p = slots[current], p.rate > 0 { p.rate = boost ? 2 : 1 } } }
     private(set) var paused = false
     @ObservationIgnored var onAdvance: (() -> Void)?
+    /// 현재 칸 기준으로 미리 준비해 둘 앞뒤 칸 수
+    static let window = 2
 
     func setItems(_ list: [PlayableClip]) {
         for i in Array(slots.keys) { release(i) }
@@ -71,8 +73,9 @@ final class ShortsPlayerPool: ObservableObject {
     func focus(_ i: Int) {
         guard items.indices.contains(i) else { return }
         current = i
-        for k in Array(slots.keys) where abs(k - i) > 1 { release(k) }
-        for k in [i - 1, i, i + 1] where items.indices.contains(k) && slots[k] == nil { prepare(k) }
+        // iPhone 18 Pro(12GB): 앞뒤 2칸씩 5개를 미리 준비해 빠르게 넘겨도 검은 화면이 없게
+        for k in Array(slots.keys) where abs(k - i) > Self.window { release(k) }
+        for k in (i - Self.window)...(i + Self.window) where items.indices.contains(k) && slots[k] == nil { prepare(k) }
         for (k, p) in slots where k != i { p.pause() }
         if let p = slots[i] {
             let c = items[i]
@@ -85,7 +88,7 @@ final class ShortsPlayerPool: ObservableObject {
         let c = items[k]
         let p = AVPlayer(playerItem: AVPlayerItem(url: c.fileURL))
         p.isMuted = muted
-        p.automaticallyWaitsToMinimizeStalling = false
+        p.automaticallyWaitsToMinimizeStalling = false   // 기기 안 파일이라 버퍼링 대기 없이 바로
         p.seek(to: CMTime(seconds: c.start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
         observers[k] = p.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.05, preferredTimescale: 600), queue: .main) { [weak self] t in
             MainActor.assumeIsolated { self?.tick(k, CMTimeGetSeconds(t)) }

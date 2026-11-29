@@ -1,3 +1,4 @@
+import FilmCameraKit
 import SwiftUI
 import UIKit
 
@@ -47,6 +48,7 @@ struct ContentView: View {
     // 실행 인자 "-startTab palace" 로 시작 탭 지정 가능 (테스트용)
     @State private var tab = UserDefaults.standard.string(forKey: "startTab") ?? Site.supreme.rawValue
     @Environment(\.scenePhase) private var phase
+    @Bindable private var camera = CameraRouter.shared
 
     var body: some View {
         TabView(selection: $tab) {
@@ -58,8 +60,9 @@ struct ContentView: View {
                 BrowserScreen(model: palace)
             }
             .badge(palace.gate == .none ? nil : Text("!"))
-            Tab("클립보드", systemImage: "doc.on.clipboard", value: "clipboard") {
-                ClipboardView()
+            // 카메라 탭은 누르면 전체 화면 카메라를 띄우고 원래 탭으로 돌아감
+            Tab("카메라", systemImage: "camera.aperture", value: "camera") {
+                Color.black
             }
             Tab("개인", systemImage: "lock.fill", value: "private") {
                 PrivateSectionGateView { PrivateHubView() }
@@ -73,6 +76,16 @@ struct ContentView: View {
         .overlay {
             // 앱 전환기 스냅샷에 개인 탭 내용이 보이지 않게
             if tab == "private" && phase != .active { PrivacyCover() }
+        }
+        .onChange(of: tab) { old, new in
+            if new == "camera" {
+                tab = old
+                camera.presented = true
+            }
+        }
+        .fullScreenCover(isPresented: $camera.presented) {
+            // 카메라를 닫으면 세션·GPU 메모리를 바로 해제 (FilmCameraEntryView가 처리)
+            FilmCameraEntryView(storage: CameraRouter.storage) { camera.presented = false }
         }
         .onReceive(NotificationCenter.default.publisher(for: .dropFillFocus)) { n in
             if let site = n.object as? String { tab = site }
@@ -205,6 +218,11 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    NavigationLink { ClipboardView() } label: {
+                        Label("클립보드 기록", systemImage: "doc.on.clipboard")
+                    }
+                }
                 Section {
                     Toggle("자동입력", isOn: $s.autofillOn)
                     Toggle("담기 → 체크아웃 자동 진행", isOn: $s.autoCheckoutOn)
