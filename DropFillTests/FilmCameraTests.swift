@@ -108,10 +108,9 @@ final class FilmCameraTests: XCTestCase {
         preset.grainAmount = 0
         let cb = p.device.makeCommandQueue()!.makeCommandBuffer()!
         try p.encodeDevelop(cb, source: src, output: out, preset: preset, seed: 1)
+        // 완료 처리기는 commit 전에 달아야 함 (뒤에 달면 Metal이 앱을 멈춤)
         cb.commit()
-        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
-            cb.addCompletedHandler { _ in c.resume() }
-        }
+        cb.waitUntilCompleted()
         XCTAssertNil(cb.error)
         let v = read(out)
         func px(_ x: Int, _ y: Int) -> Float { v[(y * w + x) * 4 + 1] }
