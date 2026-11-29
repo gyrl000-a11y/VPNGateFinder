@@ -49,8 +49,23 @@ final class DropFillTests: XCTestCase {
         m.webView.loadHTMLString(html, baseURL: URL(string: url)!)
     }
 
-    private func js(_ m: BrowserModel, _ code: String) async -> Any? {
-        try? await m.webView.evaluateJavaScript(code)
+    /// WebKit이 멈춰도 테스트 전체가 몇 분씩 걸리지 않게 10초 제한
+    private func js(_ m: BrowserModel, _ code: String, timeout: TimeInterval = 10) async -> Any? {
+        let web = m.webView
+        return await withCheckedContinuation { (c: CheckedContinuation<Any?, Never>) in
+            var done = false
+            web.evaluateJavaScript(code) { r, _ in
+                guard !done else { return }
+                done = true
+                c.resume(returning: r)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + timeout) {
+                guard !done else { return }
+                done = true
+                print("JS 시간 초과: \(code.prefix(80))")
+                c.resume(returning: nil)
+            }
+        }
     }
 
     private func value(_ m: BrowserModel, _ name: String) async -> String {
@@ -310,7 +325,11 @@ final class DropFillTests: XCTestCase {
         </body></html>
         """
         load(m, html, "https://kr.palaceskateboards.com/cart")
-        let ok = await wait { (await self.js(m, "window.__co === true") as? Bool) == true }
+        let ok = await wait(30) { (await self.js(m, "window.__co === true") as? Bool) == true }
+        if !ok {
+            let dump = await js(m, "JSON.stringify({st: window.__st, checked: document.getElementById('terms').checked, disabled: document.getElementById('co').disabled, ready: document.readyState})")
+            print("장바구니 동의 상태: \(dump ?? "응답 없음")")
+        }
         XCTAssertTrue(ok, "checkout not clicked after agreeing")
         let terms = await js(m, "document.getElementById('terms').checked") as? Bool
         let mkt = await js(m, "document.getElementById('mkt').checked") as? Bool

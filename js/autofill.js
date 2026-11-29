@@ -434,10 +434,13 @@
       if (!cb.checked) {
         if (st.n >= 2 || now - st.at < 900) continue;    // 체크 표시가 늦게 바뀌는 사이트 대비 0.9초 대기
         st.n += 1; st.at = now;
+        if (!st.first) st.first = now;
         if (st.n === 1) act(function () { cb.click(); });
         else { var lb = cb.labels && cb.labels[0]; act(function () { (lb || cb).click(); }); }
         n++;
-      } else if (gateBtn && gateBtn.disabled && st.rep < 4 && now - st.at >= (st.rep ? 500 : 700)) {
+      } else if (gateBtn && gateBtn.disabled && st.rep < 12 && now - (st.first || now) < 12000
+                 && now - st.at >= (st.rep ? 500 : 700)) {
+        // 횟수가 아니라 시간으로 제한: 사이트 스크립트가 몇 초 늦게 준비돼도 그 뒤에 한 번은 다시 맞춤
         // 재시도 한 번마다 사이트 상태가 한 번 뒤집히므로, 사이트가 반영할 시간(0.5초)은 두고 다시 확인
         st.rep += 1; st.at = now;
         act(function () {
