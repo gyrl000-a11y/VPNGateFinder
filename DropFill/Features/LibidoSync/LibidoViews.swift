@@ -1,0 +1,501 @@
+import SwiftData
+import SwiftUI
+import UserNotifications
+
+/// 원탭 기록 (다른 모듈에서도 씀)
+@MainActor
+enum LibidoQuickLog {
+    static func record(type: LibidoLog.Kind, score: Int? = nil, at date: Date = Date(), context ctx: ModelContext) {
+        let l = LibidoLog(kind: type, at: date)
+        l.conditionScore = score
+        ctx.insert(l)
+        try? ctx.save()
+        LibidoNotifier.reschedule(context: ctx)
+    }
+
+    /// 오늘 솔로 기록이 있으면 횟수 +1, 없으면 새로 1회
+    static func addSoloToday(context ctx: ModelContext) {
+        let cal = Calendar.current
+        let kind = LibidoLog.Kind.soloRelease.rawValue
+        let all = (try? ctx.fetch(FetchDescriptor<LibidoLog>(predicate: #Predicate { $0.type == kind }))) ?? []
+        if let t = all.first(where: { cal.isDateInToday($0.timestamp) }) {
+            t.count += 1
+            t.timestamp = max(t.timestamp, Date())
+            try? ctx.save()
+            LibidoNotifier.reschedule(context: ctx)
+        } else {
+            record(type: .soloRelease, context: ctx)
+        }
+    }
+
+    static func input(context ctx: ModelContext) -> (LibidoInput, EnergySaveConfig?) {
+        let logs = (try? ctx.fetch(FetchDescriptor<LibidoLog>())) ?? []
+        let records = (try? ctx.fetch(FetchDescriptor<CycleRecord>())) ?? []
+        let cs = (try? ctx.fetch(FetchDescriptor<CycleSettings>()))?.first
+        let cfg = (try? ctx.fetch(FetchDescriptor<EnergySaveConfig>()))?.first
+        let periods = records.map(\.period)
+        let stats = CycleCalculator.stats(periods: periods, defaultCycle: cs?.defaultCycleLength ?? 28,
+                                          defaultPeriod: cs?.defaultPeriodLength ?? 5,
+                                          excludeOutliers: cs?.excludeOutliers ?? true)
+        var i = LibidoInput(events: logs.map { .init(kind: $0.kind, date: $0.timestamp, count: $0.count, score: $0.conditionScore) },
+                            periods: periods, cycleStats: stats)
+        if let c = cfg {
+            i.targetSaveHours = c.targetSaveHours
+            i.leadDays = c.leadDaysBeforeLowRisk
+            i.weeklySoloLimit = c.weeklySoloLimit
+            i.includeWeekends = c.includeWeekends
+            i.customTargetDates = c.customTargetDates
+        }
+        return (i, cfg)
+    }
+}
+
+/// '에너지 비축 목표 달성' 알림
+enum LibidoNotifier {
+    static let id = "libido.peak"
+
+    @MainActor
+    static func reschedule(context ctx: ModelContext) {
+        let input = LibidoQuickLog.input(context: ctx).0
+        let c = UNUserNotificationCenter.current()
+        c.removePendingNotificationRequests(withIdentifiers: [id])
+        guard !UITestMode.underTests, let t = LibidoStateEngine.peakTime(input) else { return }
+        // 그 시각에 저위험 구간이거나 목표일일 때만
+        let state = LibidoStateEngine.evaluate(input, now: t.addingTimeInterval(60)).state
+        guard state == .peakReady else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "에너지 비축 목표(\(input.targetSaveHours)시간) 달성 — 실전 피크 상태"
+        content.body = "저위험 구간이고 목표 비축 시간을 채웠어요."
+        content.sound = .default
+        let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: t)
+        c.add(UNNotificationRequest(identifier: id, content: content,
+                                    trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))
+    }
+}
+
+// MARK: - 대시보드
+
+struct LibidoSyncDashboardView: View {
+    @Environment(\.modelContext) private var ctx
+    @Query(sort: \LibidoLog.timestamp, order: .reverse) private var logs: [LibidoLog]
+    @Query private var configs: [EnergySaveConfig]
+    @Query private var records: [CycleRecord]
+    @State private var partnerSheet = false
+    @State private var showSettings = false
+    @State private var tick = Date()
+
+    private var cfg: EnergySaveConfig? { configs.first }
+
+    var body: some View {
+        let input = LibidoQuickLog.input(context: ctx).0
+        let r = LibidoStateEngine.evaluate(input, now: tick)
+        let rec = OptimalSaveAnalyzer.recommend(input.events, now: tick)
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 10) {
+                        Image(systemName: r.state.symbol).font(.title2).foregroundStyle(color(r.state))
+                        Text(r.state.title).font(.title2.weight(.bold))
+                        Spacer()
+                    }
+                    Text(r.state.detail).font(.subheadline).foregroundStyle(.secondary)
+                    Text(r.reason).font(.footnote.weight(.medium))
+                    if let h = r.hoursSaved {
+                        let target = Double(cfg?.targetSaveHours ?? 48)
+                        Gauge(value: min(h, target), in: 0...target) { Text("비축") }
+                            .gaugeStyle(.accessoryLinearCapacity)
+                            .tint(h >= target ? .green : .blue)
+                        HStack {
+                            Text("비축 경과").font(.caption).foregroundStyle(.secondary)
+                            Spacer()
+                            Text("\(Int(h))h / \(Int(target))h").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        }
+                    }
+                    Text("최근 7일 솔로 \(r.weeklySolo)회").font(.caption).foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 4)
+            }
+
+            if let rec {
+                Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(rec.text).font(.subheadline.weight(.semibold))
+                        Text("관계 \(rec.samples)번의 컨디션 점수로 계산했어요.").font(.caption).foregroundStyle(.secondary)
+                        Button("목표에 적용") {
+                            cfg?.targetSaveHours = rec.hours.target
+                            if rec.freq != .f4plus { cfg?.weeklySoloLimit = rec.freq.limit }
+                            try? ctx.save()
+                            LibidoNotifier.reschedule(context: ctx)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    .padding(.vertical, 2)
+                } header: { Text("개인 최적 비축 구간") }
+            } else {
+                Section {
+                    Text("관계 후 컨디션 점수를 \(OptimalSaveAnalyzer.minSamples)번 이상 남기면 나에게 맞는 비축 시간과 빈도를 찾아 줘요.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                } header: { Text("개인 최적 비축 구간") }
+            }
+
+            Section {
+                NavigationLink { SoloLogEditorView() } label: { Label("날짜·횟수 직접 입력", systemImage: "calendar.badge.plus") }
+            }
+
+            if !logs.isEmpty {
+                Section("최근 기록") {
+                    ForEach(logs.prefix(12)) { l in
+                        HStack {
+                            Text(l.kind.title + (l.kind == .soloRelease && l.count > 1 ? " \(l.count)회" : ""))
+                            if let s = l.conditionScore { Text("컨디션 \(s)/5").font(.caption).foregroundStyle(.secondary) }
+                            Spacer()
+                            Text(l.timestamp.formatted(.dateTime.month().day().hour().minute().locale(Locale(identifier: "ko_KR"))))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .onDelete { idx in
+                        let list = Array(logs.prefix(12))
+                        for i in idx { ctx.delete(list[i]) }
+                        try? ctx.save()
+                    }
+                }
+            }
+        }
+        .navigationTitle("컨디션")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }.accessibilityLabel("비축 설정")
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            GlassEffectContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    quick("솔로 완료", "plus") { LibidoQuickLog.addSoloToday(context: ctx); tick = Date() }
+                    quick("엣징(비사정)", "hand.raised") { LibidoQuickLog.record(type: .soloEdgingOnly, context: ctx); tick = Date() }
+                    quick("관계", "heart") { partnerSheet = true }
+                }
+            }
+            .padding(.horizontal, 16).padding(.bottom, 6)
+        }
+        .sheet(isPresented: $partnerSheet) { PartnerLogSheet { score in
+            LibidoQuickLog.record(type: .partnerIntimacy, score: score, context: ctx)
+            tick = Date()
+        } }
+        .sheet(isPresented: $showSettings) { if let c = cfg { EnergySaveSettingsSheet(config: c) } }
+        .onAppear {
+            if configs.isEmpty { ctx.insert(EnergySaveConfig()); try? ctx.save() }
+            tick = Date()
+        }
+    }
+
+    private func quick(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: icon).font(.system(size: 17, weight: .semibold))
+                Text(title).font(.caption.weight(.semibold))
+            }
+            .frame(maxWidth: .infinity, minHeight: 52)
+        }
+        .buttonStyle(.glass)
+    }
+
+    private func color(_ s: LibidoState) -> Color {
+        switch s {
+        case .energySave: return .blue
+        case .peakReady: return .green
+        case .freeWindow: return .secondary
+        case .sensitivityReset: return .orange
+        }
+    }
+}
+
+private struct PartnerLogSheet: View {
+    var onSave: (Int) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var score = 4
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("컨디션", selection: $score) {
+                        ForEach(1...5, id: \.self) { Text("\($0)").tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                } footer: {
+                    Text("1 = 별로, 5 = 최고. 이 점수로 나에게 맞는 비축 시간을 찾아요.")
+                }
+            }
+            .navigationTitle("관계 기록")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("저장") { onSave(score); dismiss() } }
+            }
+        }
+        .presentationDetents([.height(260)])
+    }
+}
+
+private struct EnergySaveSettingsSheet: View {
+    @Bindable var config: EnergySaveConfig
+    @Environment(\.modelContext) private var ctx
+    @Environment(\.dismiss) private var dismiss
+    @State private var newDate = Date()
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Stepper("비축 목표 \(config.targetSaveHours)시간", value: $config.targetSaveHours, in: 12...168, step: 12)
+                    Stepper("저위험 구간 \(config.leadDaysBeforeLowRisk)일 전부터 비축", value: $config.leadDaysBeforeLowRisk, in: 0...5)
+                    Stepper("주간 솔로 상한 \(config.weeklySoloLimit)회", value: $config.weeklySoloLimit, in: 1...14)
+                    Stepper("열기 전 쉬어 가기 \(config.softLockCooldownSec)초", value: $config.softLockCooldownSec, in: 0...60, step: 5)
+                    Toggle("주말(토요일)도 목표일로", isOn: $config.includeWeekends)
+                }
+                Section {
+                    ForEach(config.customTargetDates.sorted(), id: \.self) { d in
+                        Text(d.formatted(.dateTime.year().month().day().locale(Locale(identifier: "ko_KR"))))
+                    }
+                    .onDelete { idx in
+                        let sorted = config.customTargetDates.sorted()
+                        let remove = Set(idx.map { sorted[$0] })
+                        config.customTargetDates.removeAll { remove.contains($0) }
+                    }
+                    HStack {
+                        DatePicker("날짜", selection: $newDate, in: Date()..., displayedComponents: .date)
+                        Button("추가") { config.customTargetDates.append(Calendar.current.startOfDay(for: newDate)) }
+                    }
+                } header: {
+                    Text("기념일·목표일")
+                }
+            }
+            .navigationTitle("비축 설정")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("완료") { try? ctx.save(); LibidoNotifier.reschedule(context: ctx); dismiss() }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - 자위일·횟수 직접 입력
+
+struct SoloLogEditorView: View {
+    @Environment(\.modelContext) private var ctx
+    @Query(sort: \LibidoLog.timestamp, order: .reverse) private var logs: [LibidoLog]
+    @State private var month = Date()
+    @State private var selected: Set<Date> = []
+    @State private var editing: PickedDay?
+
+    private let cal = Calendar.current
+    private var solos: [LibidoLog] { logs.filter { $0.kind == .soloRelease } }
+
+    private func count(on d: Date) -> Int {
+        solos.filter { cal.isDate($0.timestamp, inSameDayAs: d) }.reduce(0) { $0 + $1.count }
+    }
+
+    var body: some View {
+        List {
+            Section {
+                SoloMonthGrid(month: $month, selected: $selected, count: count(on:)) { d in editing = PickedDay(date: d) }
+            } footer: {
+                Text("날짜를 길게 누르면 여러 날을 골라 한 번에 넣을 수 있어요. 숫자는 그날 횟수예요.")
+            }
+            if !selected.isEmpty {
+                Section {
+                    Button("선택한 \(selected.count)일에 1회씩 추가") {
+                        for d in selected { addOne(on: d) }
+                        selected = []
+                    }
+                    Button("선택 해제", role: .cancel) { selected = [] }
+                }
+            }
+        }
+        .navigationTitle("솔로 기록")
+        .sheet(item: $editing) { p in DayCountSheet(date: p.date) }
+    }
+
+    private func addOne(on d: Date) {
+        if let l = solos.first(where: { cal.isDate($0.timestamp, inSameDayAs: d) }) {
+            l.count += 1
+        } else {
+            let noon = cal.date(bySettingHour: 21, minute: 0, second: 0, of: d) ?? d
+            ctx.insert(LibidoLog(kind: .soloRelease, at: min(noon, Date())))
+        }
+        try? ctx.save()
+        LibidoNotifier.reschedule(context: ctx)
+    }
+}
+
+private struct SoloMonthGrid: View {
+    @Binding var month: Date
+    @Binding var selected: Set<Date>
+    let count: (Date) -> Int
+    let onTap: (Date) -> Void
+    private let cal = CycleCalculator.calendar
+
+    private var start: Date { cal.date(from: cal.dateComponents([.year, .month], from: month)) ?? month }
+    private var cells: [Date?] {
+        let lead = (cal.component(.weekday, from: start) - cal.firstWeekday + 7) % 7
+        let n = cal.range(of: .day, in: .month, for: start)?.count ?? 30
+        return Array(repeating: nil, count: lead) + (0..<n).map { CycleCalculator.add($0, to: start) }
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Text(start.formatted(.dateTime.year().month(.wide).locale(Locale(identifier: "ko_KR")))).font(.headline)
+                Spacer()
+                Button { month = cal.date(byAdding: .month, value: -1, to: start) ?? month } label: { Image(systemName: "chevron.left") }
+                Button { month = cal.date(byAdding: .month, value: 1, to: start) ?? month } label: { Image(systemName: "chevron.right") }
+                    .disabled(cal.date(byAdding: .month, value: 1, to: start).map { $0 > Date() } ?? true)
+            }
+            .buttonStyle(.borderless)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
+                ForEach(["일", "월", "화", "수", "목", "금", "토"], id: \.self) { Text($0).font(.caption2).foregroundStyle(.secondary) }
+                ForEach(Array(cells.enumerated()), id: \.offset) { _, d in
+                    if let d {
+                        let n = count(d)
+                        let future = d > Date()
+                        let isSel = selected.contains(d)
+                        VStack(spacing: 2) {
+                            Text("\(cal.component(.day, from: d))").font(.callout.monospacedDigit())
+                            Text(n > 0 ? (n >= 5 ? "5+" : "\(n)") : " ").font(.caption2.weight(.bold)).foregroundStyle(.blue)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 42)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(isSel ? Color.accentColor.opacity(0.25) : (n > 0 ? Color.blue.opacity(0.1) : Color.clear)))
+                        .opacity(future ? 0.3 : 1)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            guard !future else { return }
+                            if !selected.isEmpty { toggle(d) } else { onTap(d) }
+                        }
+                        .onLongPressGesture { if !future { toggle(d) } }
+                        .accessibilityLabel("\(cal.component(.day, from: d))일, \(n)회")
+                    } else {
+                        Color.clear.frame(height: 42)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func toggle(_ d: Date) { if selected.contains(d) { selected.remove(d) } else { selected.insert(d) } }
+}
+
+private struct DayCountSheet: View {
+    let date: Date
+    @Environment(\.modelContext) private var ctx
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: \LibidoLog.timestamp) private var logs: [LibidoLog]
+    @State private var count = 0
+    @State private var time: LibidoLog.TimeOfDay?
+
+    private var existing: LibidoLog? {
+        logs.first { $0.kind == .soloRelease && Calendar.current.isDate($0.timestamp, inSameDayAs: date) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Stepper(count == 0 ? "기록 없음" : "\(count)회", value: $count, in: 0...9)
+                Picker("시간대", selection: $time) {
+                    Text("모름").tag(LibidoLog.TimeOfDay?.none)
+                    ForEach(LibidoLog.TimeOfDay.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+                }
+                .pickerStyle(.segmented)
+            }
+            .navigationTitle(date.formatted(.dateTime.month().day().locale(Locale(identifier: "ko_KR"))))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("저장") { save(); dismiss() } }
+            }
+            .onAppear {
+                count = existing?.count ?? 1
+                time = existing?.timeOfDay.flatMap(LibidoLog.TimeOfDay.init(rawValue:))
+            }
+        }
+        .presentationDetents([.height(260)])
+    }
+
+    private func save() {
+        if count == 0 {
+            if let e = existing { ctx.delete(e) }
+        } else {
+            let hour = time == .morning ? 9 : time == .afternoon ? 15 : 22
+            let at = min(Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: date) ?? date, Date())
+            let l = existing ?? { let n = LibidoLog(kind: .soloRelease, at: at); ctx.insert(n); return n }()
+            l.count = count
+            l.timeOfDay = time?.rawValue
+            if time != nil { l.timestamp = at }
+        }
+        try? ctx.save()
+        LibidoNotifier.reschedule(context: ctx)
+    }
+}
+
+// MARK: - 에너지 비축 중 보관함·브라우저를 열 때 잠깐 쉬어 가기
+
+struct SoftLockGate<Content: View>: View {
+    @Environment(\.modelContext) private var ctx
+    @Environment(\.dismiss) private var dismiss
+    @State private var passed = false
+    @State private var left = 0
+    @State private var state: LibidoState = .freeWindow
+    @State private var hours: Double?
+    @State private var target = 48
+    private let content: () -> Content
+
+    init(@ViewBuilder content: @escaping () -> Content) { self.content = content }
+
+    var body: some View {
+        Group {
+            if passed {
+                content()
+            } else {
+                VStack(spacing: 16) {
+                    Spacer()
+                    Image(systemName: state.symbol).font(.system(size: 36)).foregroundStyle(.blue)
+                    Text(state == .sensitivityReset ? "감도 리셋 중" : "에너지 비축 중").font(.title2.weight(.semibold))
+                    if let h = hours {
+                        Text("\(Int(h))h / \(target)h").font(.title3.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    Text(state.detail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Spacer()
+                    GlassEffectContainer(spacing: 10) {
+                        VStack(spacing: 10) {
+                            Button { dismiss() } label: { Text("나중에 하기").frame(maxWidth: .infinity) }
+                                .buttonStyle(.glassProminent)
+                            Button { passed = true } label: {
+                                Text(left > 0 ? "\(left)초 후 열 수 있어요" : "그래도 열기").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.glass)
+                            .disabled(left > 0)
+                        }
+                        .controlSize(.large)
+                    }
+                }
+                .padding(28)
+                .task {
+                    let (input, cfg) = LibidoQuickLog.input(context: ctx)
+                    let r = LibidoStateEngine.evaluate(input)
+                    state = r.state
+                    hours = r.hoursSaved
+                    target = cfg?.targetSaveHours ?? 48
+                    left = r.state.softLockSeconds(cfg)
+                    if left == 0 { passed = true; return }
+                    while left > 0 {
+                        try? await Task.sleep(nanoseconds: 1_000_000_000)
+                        left -= 1
+                    }
+                }
+            }
+        }
+    }
+}

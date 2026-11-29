@@ -51,6 +51,14 @@ enum PrivateStore {
         return base.appendingPathComponent("Private", isDirectory: true)
     }()
 
+    /// 개인 탭의 모든 모델 (새 모듈 모델은 여기에 추가. 칸에는 기본값을 줘야 예전 데이터가 남음)
+    static let models: [any PersistentModel.Type] = [
+        CycleRecord.self, CycleDailyLog.self, CycleSettings.self,
+        BookmarkSite.self, VaultMediaItem.self, MediaClip.self, MediaWatchHeatmap.self,
+        PFMTSessionLog.self, EdgingSessionLog.self, TrainerSettings.self,
+        LibidoLog.self, EnergySaveConfig.self,
+    ]
+
     static let container: ModelContainer? = {
         do {
             let fm = FileManager.default
@@ -61,8 +69,7 @@ enum PrivateStore {
             rv.isExcludedFromBackup = true
             try? dir.setResourceValues(rv)
             let config = ModelConfiguration(url: directory.appendingPathComponent("private.store"))
-            return try ModelContainer(for: CycleRecord.self, CycleDailyLog.self, CycleSettings.self,
-                                      configurations: config)
+            return try ModelContainer(for: Schema(PrivateStore.models), configurations: config)
         } catch {
             return nil
         }

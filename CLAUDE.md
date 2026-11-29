@@ -69,7 +69,14 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 - 모델에 칸을 추가할 땐 반드시 기본값을 줘서(SwiftData 가벼운 마이그레이션) 예전 기록이 남게 한다.
 - 계산 규칙은 명세 3.1 그대로(버퍼, 신뢰도, 판정 보류). 바꾸면 `CycleCalculatorTests`도 같이 고친다.
 - 피임 보장이 아니라는 안내 문구를 화면에서 빼지 않는다.
-- 다음 단계: 모듈 2(사이트 목록·격리 브라우저·광고 차단·VPN 감지·보관함·A-B 플레이어), 3(햅틱 트레이너), 4(리비도 스케줄러).
+- 모듈 2 (`DropFill/Features/MediaVault/`, v2.2): `SiteDirectoryView`(사용자 사이트 목록, JSON 내보내기·가져오기), `StealthBrowser`(비영구 세션, 광고 차단, 팝업·외부 앱 이동 차단, 영상 주소 감지, 프록시), `VPNStatusMonitor`(`__SCOPED__` 터널 감지 + 단축어/앱 주소로 VPN 켜기), `VaultFileManager`(Vault 폴더, MP4/HLS 내려받기), `VaultListView`, `ABPlayerModel`+`ABLoopPlayerView`(A-B 루프, 히트맵, 하이라이트 릴, 엣징 스톱), `HighlightMath`(히트맵 피크, 가중치 셔플).
+- 광고 차단 규칙 `DropFill/Resources/adblock_rules.json`: WebKit 규칙은 `|`(또는)와 `[^...]`를 못 쓰므로 도메인·경로마다 규칙 하나씩. `MediaVaultTests`가 시뮬레이터 WebKit으로 컴파일까지 검사.
+- 새 SwiftData 모델은 `PrivateStore.models`에 추가.
+- 모듈 3 (`DropFill/Features/HapticTrainer/`): `PFMTProgram`(12주 표, 역케겔 쿨다운 항상 마지막, 엣징 승급 규칙), `HapticCoachEngine`(CoreHaptics 4파형 + 비트, 엔진 자동 복구), `AudioPulseCoach`(AVAudioSourceNode 사인파, 이어폰일 때만 소리), `TrainingCue`(햅틱/소리 모드 묶음), `TrainerViews`.
+  - 오디오 렌더 블록은 `nonisolated static`에서 만든다 (메인 액터 클로저를 오디오 스레드에서 부르면 Swift 6에서 죽음).
+- 모듈 4 (`DropFill/Features/LibidoSync/`): `LibidoStateEngine`(4단계: 감도 리셋 > 실전 피크 > 에너지 비축 > 자유), `OptimalSaveAnalyzer`(관계 컨디션 × 직전 비축 시간·7일 횟수, 샘플 5개 이상), `SoloLogEditorView`, `SoftLockGate`(비축·리셋 중 사이트·보관함 열기 전 쉬어 가기, 우회 가능).
+- 다음 단계: Phase 2 백업(.vaultbak AES-GCM + Google Drive drive.file), Phase 3(쇼츠 피드·리듬 페이스메이커·챌린지 디렉터).
+- 단위 테스트 창은 앱의 실제 `UIWindowScene`에 붙인다. iOS 27부터 장면 없는 `UIWindow(frame:)`은 배치되지 않아 웹뷰 크기가 0이 된다.
 
 ## 클립보드 기능 규칙
 

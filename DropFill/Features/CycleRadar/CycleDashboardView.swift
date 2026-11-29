@@ -566,7 +566,7 @@ private struct CycleSettingsSheet: View {
                                 value: $settings.pmsAlertDaysBefore, in: 0...5)
                     }
                 } footer: {
-                    Text("오전 9시에 알려요: 가임기(고위험) 시작, 저위험 구간 시작, PMS 예상, 생리 예정일 하루 전. 판정 보류 중에는 가임·저위험 알림을 보내지 않아요.")
+                    Text("오전 9시에 알려요: 가임기 고위험 구간 시작, 황체기 저위험 구간 진입, PMS D-\(settings.pmsAlertDaysBefore) 주의, 예상 생리 시작일 D-1. 판정 보류 중에는 가임·저위험 알림을 보내지 않아요.\n\n잠금화면 프라이버시 보호를 위해 iOS 설정 → 알림 → 미리보기 표시를 '잠금 해제 시'로 설정하세요.")
                 }
             }
             .navigationTitle("주기 설정")

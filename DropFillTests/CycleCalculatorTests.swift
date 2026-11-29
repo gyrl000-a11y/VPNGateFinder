@@ -136,7 +136,7 @@ final class CycleCalculatorTests: XCTestCase {
         let now = CycleCalculator.add(1, to: last)
         let ev = CycleNotificationScheduler.events(periods: ps, stats: s, pmsAlertDaysBefore: 2, now: now)
         let first = ev.filter { $0.id.hasPrefix("cycle.0.") }
-        XCTAssertEqual(first.map(\.title), ["가임기(고위험) 시작", "저위험 구간 시작 (황체기)", "PMS 예상 구간 2일 전", "내일 생리 예정일"])
+        XCTAssertEqual(first.map(\.title), ["가임기 고위험 구간 시작", "황체기 저위험 구간 진입 — 컨디션 관리 시작", "PMS D-2 주의", "예상 생리 시작일 D-1"])
 
         func dayOf(_ id: String) -> Int? {
             ev.first { $0.id == id }.map { CycleCalculator.days(from: last, to: $0.date) + 1 }

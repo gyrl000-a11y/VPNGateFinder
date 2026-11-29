@@ -32,9 +32,15 @@ final class DropFillTests: XCTestCase {
         let m = BrowserModel(site: site, autoload: false)
         let vc = UIViewController()
         vc.view = m.container
-        let w = UIWindow(frame: UIScreen.main.bounds)
+        // iOS 27부터 장면(scene) 없이 만든 창은 화면에 배치되지 않아 웹뷰 크기가 0이 됨
+        // → 캡차 크기·스크롤·보이는 칸 판정이 깨지므로 앱의 실제 장면에 붙인다
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        let w = scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: UIScreen.main.bounds)
+        w.frame = scene?.screen.bounds ?? UIScreen.main.bounds
+        w.windowLevel = .alert + 1
         w.rootViewController = vc
         w.makeKeyAndVisible()
+        w.layoutIfNeeded()
         window = w
         return m
     }
