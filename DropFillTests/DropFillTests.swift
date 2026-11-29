@@ -8,6 +8,21 @@ import XCTest
 @MainActor
 final class DropFillTests: XCTestCase {
     private var window: UIWindow?
+    /// 테스트마다 만든 웹뷰. 끝나면 빈 페이지로 바꿔 타이머·스크립트를 멈춘다
+    /// (안 그러면 앞 테스트 페이지가 계속 돌아 뒤 테스트일수록 느려짐)
+    private var models: [BrowserModel] = []
+
+    override func tearDown() async throws {
+        for m in models {
+            m.webView.stopLoading()
+            m.webView.loadHTMLString("<html></html>", baseURL: nil)
+            m.webView.removeFromSuperview()
+        }
+        models.removeAll()
+        window?.isHidden = true
+        window = nil
+        try await super.tearDown()
+    }
 
     private func configure() {
         let s = SettingsStore.shared
@@ -30,6 +45,7 @@ final class DropFillTests: XCTestCase {
         configure()
         window?.isHidden = true
         let m = BrowserModel(site: site, autoload: false)
+        models.append(m)
         let vc = UIViewController()
         vc.view = m.container
         // iOS 27부터 장면(scene) 없이 만든 창은 화면에 배치되지 않아 웹뷰 크기가 0이 됨
@@ -327,7 +343,9 @@ final class DropFillTests: XCTestCase {
         load(m, html, "https://kr.palaceskateboards.com/cart")
         let ok = await wait(30) { (await self.js(m, "window.__co === true") as? Bool) == true }
         if !ok {
-            let dump = await js(m, "JSON.stringify({st: window.__st, checked: document.getElementById('terms').checked, disabled: document.getElementById('co').disabled, ready: document.readyState})")
+            let t0 = Date()
+            let dump = await js(m, "(function(){var co=document.getElementById('co'),r=co.getBoundingClientRect();return JSON.stringify({st: window.__st, checked: document.getElementById('terms').checked, disabled: co.disabled, ready: document.readyState, vis: document.visibilityState, w: innerWidth, h: innerHeight, btn: [Math.round(r.width), Math.round(r.height)]})})()")
+            print("JS 응답 시간: \(Date().timeIntervalSince(t0))초, 웹뷰 크기: \(m.webView.bounds.size)")
             print("장바구니 동의 상태: \(dump ?? "응답 없음")")
         }
         XCTAssertTrue(ok, "checkout not clicked after agreeing")
