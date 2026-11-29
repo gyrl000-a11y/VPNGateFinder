@@ -61,7 +61,7 @@ public final class ProCameraSession: NSObject, @unchecked Sendable {
     private var rotation: AVCaptureDevice.RotationCoordinator?
     private var rotationObservation: NSKeyValueObservation?
     private var inFlight: [Int64: ProRAWCaptureDelegate] = [:]
-    private var state = CameraState()
+    var state = CameraState()
     private var controlActions: ControlActions?
 
     /// 상태가 바뀔 때 (메인 스레드에서 불림)
