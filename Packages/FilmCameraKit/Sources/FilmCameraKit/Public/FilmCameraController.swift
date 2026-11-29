@@ -59,7 +59,7 @@ public final class FilmCameraController {
         }
         orientation.start()
         haptics = try? CHHapticEngine()
-        try? haptics?.start()
+        try? await haptics?.start()
         session.start()
         if preset.preferredAperture != .auto { session.setAperture(preset.preferredAperture) }
     }
