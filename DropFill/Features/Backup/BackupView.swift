@@ -14,7 +14,7 @@ struct VaultBackupFile: FileDocument {
 struct BackupView: View {
     @Environment(\.modelContext) private var ctx
     @Query private var rows: [BackupSettings]
-    @ObservedObject private var drive = GoogleDriveBackupService.shared
+    @Bindable private var drive = GoogleDriveBackupService.shared
 
     @State private var password = ""
     @State private var password2 = ""
@@ -50,7 +50,7 @@ struct BackupView: View {
             }
 
             Section {
-                TextField("iOS OAuth 클라이언트 ID", text: Binding(get: { drive.clientID }, set: { drive.clientID = $0 }), axis: .vertical)
+                TextField("iOS OAuth 클라이언트 ID", text: $drive.clientID, axis: .vertical)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .font(.footnote.monospaced())
                 if drive.signedIn {

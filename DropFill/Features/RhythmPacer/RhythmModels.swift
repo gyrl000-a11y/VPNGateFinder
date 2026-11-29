@@ -23,6 +23,7 @@ final class RhythmPresetConfig {
 /// 오늘의 챌린지 기록
 @Model
 final class ChallengeSessionLog {
+    #Index<ChallengeSessionLog>([\.date])
     var id: UUID = UUID()
     var date: Date = Date()
     var category: String = ""

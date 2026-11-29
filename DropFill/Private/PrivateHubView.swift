@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 개인 탭: 잠금 뒤에 있는 개인 기능 모음
 struct PrivateHubView: View {
-    @ObservedObject private var lock = PrivacyLock.shared
+    private let lock = PrivacyLock.shared
 
     var body: some View {
         if let container = PrivateStore.container {
@@ -120,7 +120,7 @@ private struct PacerLauncher: View {
             }
         }
         .navigationTitle("페이스 메이커")
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaBar(edge: .bottom) {
             Button { open = true } label: { Label("시작", systemImage: "play.fill").frame(maxWidth: .infinity) }
                 .buttonStyle(.glassProminent).controlSize(.large)
                 .padding(.horizontal, 16).padding(.bottom, 6)

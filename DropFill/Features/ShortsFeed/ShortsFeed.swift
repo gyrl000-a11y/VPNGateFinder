@@ -1,4 +1,5 @@
 import AVFoundation
+import Observation
 import SwiftData
 import SwiftUI
 import UIKit
@@ -44,16 +45,18 @@ enum HighlightSource {
 
 /// 세로 피드용 AVPlayer 3개(이전·현재·다음)만 유지
 @MainActor
+@Observable
 final class ShortsPlayerPool: ObservableObject {
+    /// 준비된 플레이어가 바뀌면 그 칸만 다시 그리도록 추적
     private var slots: [Int: AVPlayer] = [:]
-    private var observers: [Int: Any] = [:]
-    private var items: [PlayableClip] = []
-    @Published private(set) var current = 0
-    @Published var loopClip = true
-    @Published var muted = false { didSet { slots.values.forEach { $0.isMuted = muted } } }
-    @Published var boost = false { didSet { if let p = slots[current], p.rate > 0 { p.rate = boost ? 2 : 1 } } }
-    @Published private(set) var paused = false
-    var onAdvance: (() -> Void)?
+    @ObservationIgnored private var observers: [Int: Any] = [:]
+    @ObservationIgnored private var items: [PlayableClip] = []
+    private(set) var current = 0
+    var loopClip = true
+    var muted = false { didSet { slots.values.forEach { $0.isMuted = muted } } }
+    var boost = false { didSet { if let p = slots[current], p.rate > 0 { p.rate = boost ? 2 : 1 } } }
+    private(set) var paused = false
+    @ObservationIgnored var onAdvance: (() -> Void)?
 
     func setItems(_ list: [PlayableClip]) {
         for i in Array(slots.keys) { release(i) }
@@ -381,7 +384,7 @@ struct HighlightShortsFeedView: View {
         Task { @MainActor in
             var left = total
             while left > 0, coolLeft != nil {
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                try? await Task.sleep(for: .seconds(1))
                 guard coolLeft != nil else { return }
                 left -= 1
                 coolLeft = left

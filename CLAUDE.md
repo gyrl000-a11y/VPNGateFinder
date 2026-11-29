@@ -7,6 +7,19 @@ Supreme KR · Palace KR 모바일 사이트용 개인 iOS 앱. WKWebView 브라�
 v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, Face ID로 잠긴 **개인 탭**이 있다 (모듈 1: 주기 레이더).
 개인 탭 기능 명세는 사용자가 준 `ios_personal_superapp_spec.md`(모듈 1~4, 사용자 PC 바탕화면에 있고 저장소에는 없음)를 따른다. 단, 알림 문구는 **돌려 말하지 않고 있는 그대로** 쓴다 (사용자 요청).
 
+## iOS 27 전용 코드 규칙 (v2.4~)
+
+- 최소 iOS 27. `#available`·옛 iOS 대체 코드는 넣지 않는다.
+- 상태 객체는 **Observation(`@Observable`)**. `ObservableObject`/`@Published`/`@ObservedObject`는 쓰지 않는다.
+  - 화면마다 새로 만드는 무거운 객체(웹뷰·플레이어·타이머: `BrowserModel`, `StealthBrowserModel`, `ABPlayerModel`, `ShortsPlayerPool`, `RhythmPacerEngine`, `KegelRunner`, `EdgingRunner`)는 `@Observable` + `ObservableObject` 둘 다 붙이고 `@StateObject`로 만든다. `@State`는 화면이 다시 그려질 때마다 초깃값(웹뷰·AVPlayer)을 새로 만들어 버리기 때문.
+  - 공유 객체(`SettingsStore.shared` 등)는 뷰에서 `private let x = X.shared`, 바인딩이 필요하면 `@Bindable private var x = X.shared`.
+  - 화면에 안 쓰는 내부 상태(작업·옵저버·캐시)는 `@ObservationIgnored`. `let`에는 붙이지 않는다. `lazy var`는 반드시 `@ObservationIgnored`.
+  - 자주 바뀌는 값은 보이는 단위가 바뀔 때만 쓴다 (플레이어 시간 0.1초, 페이스메이커 경과 1초·BPM 정수). 정밀한 값은 `@ObservationIgnored` 변수에 따로 둔다.
+- 대기는 `Task.sleep(for:)`, 지연 실행은 `DispatchWorkItem` 대신 `Task`.
+- 목록 화면 아래 유리 버튼 막대는 `safeAreaBar(edge: .bottom)` (스크롤 가장자리 효과와 맞물림). 웹뷰 화면은 `safeAreaInset` 유지.
+- 화면 본문(body)에서 `ModelContext.fetch`를 하지 않는다. `@Query`로 받은 목록을 쓴다.
+- 자주 찾는 SwiftData 칸에는 `#Index`를 둔다 (mediaID, 날짜 등).
+
 ## 디자인 (Liquid Glass, iOS 27)
 
 - 유리(`glassEffect`, `.buttonStyle(.glass/.glassProminent)`, `GlassEffectContainer`)는 **떠 있는 컨트롤 층에만** 쓴다: 브라우저 도구 막대, 대기열 띠, 토스트, 화면 아래 행동 버튼. 내용(목록·달력·통계)에는 쓰지 않는다.

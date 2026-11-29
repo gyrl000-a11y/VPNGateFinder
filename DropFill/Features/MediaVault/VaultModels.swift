@@ -43,6 +43,7 @@ enum SiteURL {
 /// 보관함에 저장한 영상 (앱 샌드박스 Vault/Media 안)
 @Model
 final class VaultMediaItem {
+    #Index<VaultMediaItem>([\.createdAt])
     var id: UUID = UUID()
     var title: String = ""
     var localFileName: String = ""
@@ -69,6 +70,7 @@ final class VaultMediaItem {
 /// 영상 안의 A-B 하이라이트 구간
 @Model
 final class MediaClip {
+    #Index<MediaClip>([\.mediaID], [\.id])
     var id: UUID = UUID()
     var mediaID: UUID = UUID()
     var label: String = ""
@@ -90,6 +92,7 @@ final class MediaClip {
 /// 5초 단위 구간별 시청 횟수 (자동 누적)
 @Model
 final class MediaWatchHeatmap {
+    #Index<MediaWatchHeatmap>([\.mediaID])
     var mediaID: UUID = UUID()
     /// 인덱스 = 5초 버킷 번호
     var buckets: [Int] = []

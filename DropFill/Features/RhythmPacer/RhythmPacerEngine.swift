@@ -1,28 +1,35 @@
 import Foundation
+import Observation
+import SwiftData
 import SwiftUI
 import UIKit
 
 /// 마스터 클럭: 현재 BPM에 맞춰 비트마다 화면 테두리 펄스·햅틱·이어폰 톤을 함께 낸다
+/// 클럭은 20ms마다 돌지만 화면용 값(경과 초·BPM)은 보이는 숫자가 바뀔 때만 갱신
 @MainActor
+@Observable
 final class RhythmPacerEngine: ObservableObject {
-    @Published var preset: RhythmPreset { didSet { rebuild() } }
-    @Published var durationMin: Int { didSet { rebuild() } }
-    @Published var edgePulse = true
-    @Published var haptic = true
-    @Published var audio = true
+    var preset: RhythmPreset { didSet { rebuild() } }
+    var durationMin: Int { didSet { rebuild() } }
+    var edgePulse = true
+    var haptic = true
+    var audio = true
     /// 사용자가 ±10씩 더한 값
-    @Published var offset = 0.0
+    var offset = 0.0
 
-    @Published private(set) var running = false
-    @Published private(set) var elapsed = 0.0
-    @Published private(set) var bpm = 0.0
-    @Published private(set) var beat = 0
-    @Published private(set) var inBreak = false
-    @Published private(set) var breathIn = true
-    @Published private(set) var finished = false
+    private(set) var running = false
+    /// 화면용 경과 시간 (초 단위)
+    private(set) var elapsed = 0.0
+    /// 화면용 BPM (정수 단위)
+    private(set) var bpm = 0.0
+    private(set) var beat = 0
+    private(set) var inBreak = false
+    private(set) var breathIn = true
+    private(set) var finished = false
 
-    private var curve: RhythmCurve
-    private var task: Task<Void, Never>?
+    @ObservationIgnored private var clock = 0.0
+    @ObservationIgnored private var curve: RhythmCurve
+    @ObservationIgnored private var task: Task<Void, Never>?
 
     init(preset: RhythmPreset = .gradualBuild, durationMin: Int = 8) {
         self.preset = preset
@@ -38,7 +45,7 @@ final class RhythmPacerEngine: ObservableObject {
 
     func start() {
         guard !running else { return }
-        if finished { elapsed = 0; finished = false; beat = 0 }
+        if finished { elapsed = 0; clock = 0; finished = false; beat = 0 }
         running = true
         UIApplication.shared.isIdleTimerDisabled = true
         let clock = ContinuousClock()
@@ -51,25 +58,26 @@ final class RhythmPacerEngine: ObservableObject {
                 let now = clock.now
                 let dt = Double((now - last).components.attoseconds) / 1e18 + Double((now - last).components.seconds)
                 last = now
-                self.elapsed += dt
-                if self.elapsed >= Double(self.durationMin) * 60 { self.finish(); break }
+                self.clock += dt
+                if self.clock.rounded(.down) != self.elapsed { self.elapsed = self.clock.rounded(.down) }
+                if self.clock >= Double(self.durationMin) * 60 { self.finish(); break }
 
-                let br = self.curve.isBreak(at: self.elapsed)
+                let br = self.curve.isBreak(at: self.clock)
                 if br != self.inBreak { self.inBreak = br; sinceBeat = 0 }
                 if br {
                     // 정지 구간: 4초 들숨 / 4초 날숨 호흡 웨이브
-                    let phase = Int(self.elapsed.truncatingRemainder(dividingBy: 80) - 60) / 4
+                    let phase = Int(self.clock.truncatingRemainder(dividingBy: 80) - 60) / 4
                     if phase != lastBreathPhase {
                         lastBreathPhase = phase
                         self.breathIn = phase % 2 == 0
                         if self.haptic || self.audio { TrainingCue.breath(4, inhale: self.breathIn) }
                     }
-                    self.bpm = 0
+                    if self.bpm != 0 { self.bpm = 0 }
                     continue
                 }
                 lastBreathPhase = -1
-                let b = min(180, max(40, self.curve.bpm(at: self.elapsed) + self.offset))
-                self.bpm = b
+                let b = min(180, max(40, self.curve.bpm(at: self.clock) + self.offset))
+                if b.rounded() != self.bpm { self.bpm = b.rounded() }
                 sinceBeat += dt
                 if sinceBeat >= 60.0 / b {
                     sinceBeat = 0
@@ -115,6 +123,7 @@ final class RhythmPacerEngine: ObservableObject {
     func reset() {
         pause()
         elapsed = 0
+        clock = 0
         beat = 0
         offset = 0
         finished = false
@@ -136,7 +145,7 @@ func pulseColor(_ bpm: Double) -> Color {
 
 /// 영상 위 4면 테두리 글로우 (가운데는 가리지 않음, 터치 통과)
 struct EdgePulseOverlayView: View {
-    @ObservedObject var engine: RhythmPacerEngine
+    let engine: RhythmPacerEngine
     @State private var glow = 0.0
 
     var body: some View {
@@ -157,7 +166,7 @@ struct EdgePulseOverlayView: View {
 
 /// 영상 위에 겹쳐 쓰는 작은 컨트롤 (일시정지 / BPM ±10 / 프리셋)
 struct PacerMiniControls: View {
-    @ObservedObject var engine: RhythmPacerEngine
+    @Bindable var engine: RhythmPacerEngine
 
     var body: some View {
         GlassEffectContainer(spacing: 6) {

@@ -4,6 +4,7 @@ import SwiftData
 /// 하루 케겔·역케겔 수행 기록
 @Model
 final class PFMTSessionLog {
+    #Index<PFMTSessionLog>([\.date])
     var id: UUID = UUID()
     var date: Date = Date()
     var programWeek: Int = 1
@@ -18,6 +19,7 @@ final class PFMTSessionLog {
 /// 스톱-스타트(엣징) 세션 기록
 @Model
 final class EdgingSessionLog {
+    #Index<EdgingSessionLog>([\.date])
     var id: UUID = UUID()
     var date: Date = Date()
     var stage: Int = 1

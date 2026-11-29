@@ -4,6 +4,7 @@ import SwiftData
 /// 생리 시작/종료 기록
 @Model
 final class CycleRecord {
+    #Index<CycleRecord>([\.startDate])
     var id: UUID = UUID()
     var startDate: Date = Date()
     var endDate: Date?
@@ -21,6 +22,7 @@ final class CycleRecord {
 /// 하루 기록 (관계·PMS·메모). 기초체온·배란테스트는 나중 확장용 칸만 둠
 @Model
 final class CycleDailyLog {
+    #Index<CycleDailyLog>([\.date])
     var date: Date = Date()
     var hadIntimacy: Bool = false
     /// 0 없음, 1 약함, 2 중간, 3 심함

@@ -115,7 +115,7 @@ struct CycleDashboardView: View {
                     .accessibilityLabel("주기 설정")
             }
         }
-        .safeAreaInset(edge: .bottom) { actionBar }
+        .safeAreaBar(edge: .bottom) { actionBar }
         .sheet(item: $draft) { d in
             RecordSheet(draft: d) { saved in save(saved) }
         }

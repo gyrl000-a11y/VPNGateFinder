@@ -1,4 +1,5 @@
 import AVFoundation
+import Observation
 import SwiftData
 import SwiftUI
 import UIKit
@@ -18,7 +19,9 @@ struct PlayableClip: Identifiable, Equatable {
 }
 
 /// A-B 반복 플레이어. 한 영상 모드와 하이라이트 릴(여러 영상의 구간 연속 재생) 모드가 있다.
+/// @Observable: 시간 막대처럼 currentTime을 읽는 부분만 다시 그림. ObservableObject는 @StateObject용
 @MainActor
+@Observable
 final class ABPlayerModel: ObservableObject {
     enum Mode { case single(VaultMediaItem), reel([PlayableClip]) }
 
@@ -26,32 +29,35 @@ final class ABPlayerModel: ObservableObject {
     let mode: Mode
     private let ctx: ModelContext
 
-    @Published private(set) var currentTime = 0.0
-    @Published private(set) var duration = 0.0
-    @Published private(set) var isPlaying = false
-    @Published private(set) var title = ""
-    @Published var loop: ClosedRange<Double>?
-    @Published var aMark: Double?
-    @Published private(set) var buckets: [Int] = []
-    @Published private(set) var clips: [MediaClip] = []
-    @Published var boost = false { didSet { applyRate() } }
-    @Published var volume: Float = 1 { didSet { player.volume = volume } }
-    @Published var toast: String?
+    /// 화면용 재생 위치 (0.1초 단위로만 갱신)
+    private(set) var currentTime = 0.0
+    /// 실제 재생 위치 (매 틱 갱신, 화면 갱신 안 함)
+    @ObservationIgnored private var exactTime = 0.0
+    private(set) var duration = 0.0
+    private(set) var isPlaying = false
+    private(set) var title = ""
+    var loop: ClosedRange<Double>?
+    var aMark: Double?
+    private(set) var buckets: [Int] = []
+    private(set) var clips: [MediaClip] = []
+    var boost = false { didSet { applyRate() } }
+    var volume: Float = 1 { didSet { player.volume = volume } }
+    var toast: String?
 
     /// 엣징 스톱: 남은 초 (nil이면 진행 중 아님)
-    @Published private(set) var breathingLeft: Int?
-    @Published private(set) var breathIn = true
-    var cooldownSec = 25
+    private(set) var breathingLeft: Int?
+    private(set) var breathIn = true
+    @ObservationIgnored var cooldownSec = 25
 
-    private(set) var mediaID: UUID?
-    private var observer: Any?
-    private var lastBucket = -1
-    private var heatmap: MediaWatchHeatmap?
-    private var unsavedTicks = 0
-    private var peakIndex = 0
-    private var reelRecent: [UUID] = []
-    private(set) var currentClip: PlayableClip?
-    private var breathTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var mediaID: UUID?
+    @ObservationIgnored private var observer: Any?
+    @ObservationIgnored private var lastBucket = -1
+    @ObservationIgnored private var heatmap: MediaWatchHeatmap?
+    @ObservationIgnored private var unsavedTicks = 0
+    @ObservationIgnored private var peakIndex = 0
+    @ObservationIgnored private var reelRecent: [UUID] = []
+    @ObservationIgnored private(set) var currentClip: PlayableClip?
+    @ObservationIgnored private var breathTask: Task<Void, Never>?
 
     init(mode: Mode, context: ModelContext) {
         self.mode = mode
@@ -137,20 +143,23 @@ final class ABPlayerModel: ObservableObject {
         player.rate = boost ? 2.0 : 1.0
     }
 
-    func skip(_ delta: Double) { seek(currentTime + delta) }
+    func skip(_ delta: Double) { seek(exactTime + delta) }
 
     func seek(_ t: Double, record: Bool = true) {
         let target = max(0, duration > 0 ? min(t, duration - 0.1) : t)
         if record { HeatmapMath.record(HeatmapMath.bucket(for: target), into: &buckets) }  // 반복 탐색도 누적
         lastBucket = HeatmapMath.bucket(for: target)
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        exactTime = target
         currentTime = target
     }
 
     private func tick(_ t: Double) {
         guard t.isFinite else { return }
-        currentTime = t
-        isPlaying = player.rate > 0
+        exactTime = t
+        if abs(t - currentTime) >= 0.1 { currentTime = t }
+        let playing = player.rate > 0
+        if playing != isPlaying { isPlaying = playing }
         if isPlaying {
             let b = HeatmapMath.bucket(for: t)
             if b != lastBucket {
@@ -174,7 +183,7 @@ final class ABPlayerModel: ObservableObject {
     func markAB() {
         guard let id = mediaID else { return }
         if let a = aMark {
-            let b = currentTime
+            let b = exactTime
             aMark = nil
             guard abs(b - a) >= 1 else { flash("구간이 너무 짧아요"); return }
             let (s, e) = a < b ? (a, b) : (b, a)
@@ -185,14 +194,14 @@ final class ABPlayerModel: ObservableObject {
             loop = s...e
             flash("구간 저장 · 반복 재생")
         } else {
-            aMark = currentTime
+            aMark = exactTime
             flash("A 지점 · 다시 누르면 B")
         }
     }
 
     func toggleLoop() {
         if loop != nil { loop = nil; flash("반복 끔"); return }
-        if let c = clipAround(currentTime) ?? clips.first { playClip(c) } else { flash("저장된 구간이 없어요") }
+        if let c = clipAround(exactTime) ?? clips.first { playClip(c) } else { flash("저장된 구간이 없어요") }
     }
 
     func playClip(_ c: MediaClip) {
@@ -212,7 +221,7 @@ final class ABPlayerModel: ObservableObject {
             return
         }
         guard !clips.isEmpty else { flash("저장된 구간이 없어요"); return }
-        let cur = loop?.lowerBound ?? currentTime
+        let cur = loop?.lowerBound ?? exactTime
         let target: MediaClip?
         if dir > 0 {
             target = clips.first(where: { $0.startSec > cur + 0.5 }) ?? clips.first
@@ -277,7 +286,7 @@ final class ABPlayerModel: ObservableObject {
             var left = self?.cooldownSec ?? 25
             var phaseSec = 0
             while left > 0, !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                try? await Task.sleep(for: .seconds(1))
                 left -= 1
                 phaseSec += 1
                 await MainActor.run {
@@ -305,7 +314,7 @@ final class ABPlayerModel: ObservableObject {
     func flash(_ t: String) {
         toast = t
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 1_400_000_000)
+            try? await Task.sleep(for: .seconds(1.4))
             if self.toast == t { self.toast = nil }
         }
     }

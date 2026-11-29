@@ -3,16 +3,17 @@ import SwiftUI
 
 /// 개인 탭 잠금 상태. 앱이 백그라운드로 가면 다시 잠근다.
 @MainActor
-final class PrivacyLock: ObservableObject {
+@Observable
+final class PrivacyLock {
     static let shared = PrivacyLock()
     private static let key = "privateLockEnabled"
 
-    @Published private(set) var unlocked = false
-    @Published var lockEnabled: Bool {
+    private(set) var unlocked = false
+    var lockEnabled: Bool {
         didSet { UserDefaults.standard.set(lockEnabled, forKey: Self.key) }
     }
-    @Published private(set) var lastError: String?
-    private var authenticating = false
+    private(set) var lastError: String?
+    @ObservationIgnored private var authenticating = false
 
     init() {
         lockEnabled = UserDefaults.standard.object(forKey: Self.key) as? Bool ?? true
@@ -20,8 +21,8 @@ final class PrivacyLock: ObservableObject {
 
     var isOpen: Bool { !lockEnabled || unlocked }
 
-    /// 생체 인증 종류에 맞는 버튼 문구
-    var methodName: String {
+    /// 생체 인증 종류에 맞는 버튼 문구 (한 번만 확인해서 기억)
+    @ObservationIgnored private(set) lazy var methodName: String = {
         let c = LAContext()
         _ = c.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
         switch c.biometryType {
@@ -30,7 +31,7 @@ final class PrivacyLock: ObservableObject {
         case .opticID: return "Optic ID"
         default: return "암호"
         }
-    }
+    }()
 
     func unlock() {
         guard !authenticating, !isOpen else { return }
@@ -65,7 +66,7 @@ final class PrivacyLock: ObservableObject {
 
 /// 잠긴 동안 내용 대신 잠금 화면을 보여 준다
 struct PrivateSectionGateView<Content: View>: View {
-    @ObservedObject private var lock = PrivacyLock.shared
+    private let lock = PrivacyLock.shared
     private let content: () -> Content
 
     init(@ViewBuilder content: @escaping () -> Content) {

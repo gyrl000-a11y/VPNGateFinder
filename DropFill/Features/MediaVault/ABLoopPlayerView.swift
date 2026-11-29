@@ -131,7 +131,7 @@ struct ABLoopPlayerView: View {
         hideTask?.cancel()
         guard controls else { return }
         hideTask = Task {
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            try? await Task.sleep(for: .seconds(4))
             if !Task.isCancelled, m.isPlaying { controls = false }
         }
     }
@@ -181,7 +181,7 @@ struct ABLoopPlayerView: View {
                 if showPacer { PacerMiniControls(engine: pacer) }
                 HeatmapTimeline(model: m) { scheduleHide() }
                 HStack {
-                    Text(format(m.currentTime)).monospacedDigit()
+                    PlayTimeText(model: m)
                     Spacer()
                     Button { m.jumpToPeak(); scheduleHide() } label: {
                         Label("자동 하이라이트", systemImage: "flame").font(.caption.weight(.semibold))
@@ -261,17 +261,25 @@ struct ABLoopPlayerView: View {
         .transition(.opacity)
     }
 
-    private func format(_ s: Double) -> String {
-        guard s.isFinite, s >= 0 else { return "0:00" }
-        let t = Int(s)
-        return t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60)
-                         : String(format: "%d:%02d", t / 60, t % 60)
-    }
+    private func format(_ s: Double) -> String { playTime(s) }
+}
+
+func playTime(_ s: Double) -> String {
+    guard s.isFinite, s >= 0 else { return "0:00" }
+    let t = Int(s)
+    return t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60)
+                     : String(format: "%d:%02d", t / 60, t % 60)
+}
+
+/// 재생 시각만 따로 그려서, 시간이 흐를 때 이 글자만 다시 그림
+private struct PlayTimeText: View {
+    let model: ABPlayerModel
+    var body: some View { Text(playTime(model.currentTime)).monospacedDigit() }
 }
 
 /// 재생 막대: 배경에 많이 본 구간(빨강 히트맵), 저장한 구간(주황), A 지점 표시
 private struct HeatmapTimeline: View {
-    @ObservedObject var model: ABPlayerModel
+    let model: ABPlayerModel
     var onInteract: () -> Void
     @State private var scrub: Double?
 
@@ -322,7 +330,7 @@ private struct HeatmapTimeline: View {
 
 /// 이 영상의 A-B 구간 목록
 private struct ClipListSheet: View {
-    @ObservedObject var model: ABPlayerModel
+    let model: ABPlayerModel
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {

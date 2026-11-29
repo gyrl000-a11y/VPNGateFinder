@@ -16,7 +16,7 @@ struct DropFillApp: App {
 
     var body: some Scene {
         WindowGroup { ContentView() }
-            .onChange(of: phase) { p in
+            .onChange(of: phase) { _, p in
                 if p == .background {
                     PrivacyLock.shared.lock()
                     CookieKeeper.save()
@@ -38,6 +38,7 @@ struct DropFillApp: App {
 }
 
 struct ContentView: View {
+    // @StateObject: 웹뷰가 든 모델을 화면이 다시 만들어져도 한 번만 생성 (@State는 매번 새로 만듦)
     @StateObject private var supreme = BrowserModel(site: .supreme, autoload: !UITestMode.on)
     @StateObject private var palace = BrowserModel(site: .palace, autoload: !UITestMode.on)
     // 실행 인자 "-startTab palace" 로 시작 탭 지정 가능 (테스트용)
@@ -89,8 +90,8 @@ struct WebContainer: UIViewRepresentable {
 }
 
 struct BrowserScreen: View {
-    @ObservedObject var model: BrowserModel
-    @ObservedObject private var settings = SettingsStore.shared
+    let model: BrowserModel
+    private let settings = SettingsStore.shared
     @State private var showDiag = false
 
     var body: some View {
@@ -191,8 +192,8 @@ struct BrowserScreen: View {
 }
 
 struct SettingsView: View {
-    @ObservedObject private var s = SettingsStore.shared
-    @ObservedObject private var lock = PrivacyLock.shared
+    @Bindable private var s = SettingsStore.shared
+    private let lock = PrivacyLock.shared
 
     private let regions = ["서울특별시", "부산광역시", "대구광역시", "인천광역시", "광주광역시", "대전광역시",
                            "울산광역시", "세종특별자치시", "경기도", "강원특별자치도", "충청북도", "충청남도",
@@ -443,7 +444,7 @@ struct SettingsView: View {
 }
 
 struct DiagSheet: View {
-    @ObservedObject var model: BrowserModel
+    let model: BrowserModel
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
 
@@ -460,8 +461,8 @@ struct DiagSheet: View {
             .navigationTitle("진단 결과 · \(model.site.title)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) { Button("지우기") { model.clearDiag() } }
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .topBarLeading) { Button("지우기") { model.clearDiag() } }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button(copied ? "복사됨" : "복사") {
                         UIPasteboard.general.string = model.diagText
                         copied = true

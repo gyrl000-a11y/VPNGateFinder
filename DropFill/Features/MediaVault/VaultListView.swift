@@ -14,7 +14,7 @@ struct VaultListView: View {
     @Query(sort: \VaultMediaItem.createdAt, order: .reverse) private var items: [VaultMediaItem]
     @Query private var allClips: [MediaClip]
     @Query private var heatmaps: [MediaWatchHeatmap]
-    @ObservedObject private var downloader = VaultDownloader.shared
+    private let downloader = VaultDownloader.shared
     @AppStorage("vaultBlur") private var blur = true
     @AppStorage("vaultSort") private var sortRaw = SortKey.added.rawValue
     @State private var selectedTags: Set<String> = []
@@ -51,7 +51,13 @@ struct VaultListView: View {
         return list
     }
 
+    /// 영상별 구간 수 (카드마다 전체를 훑지 않게 한 번에 계산)
+    private var clipCounts: [UUID: Int] { Dictionary(allClips.map { ($0.mediaID, 1) }, uniquingKeysWith: +) }
+    /// 릴·피드에 쓸 구간이 있는지 (구간 목록 전체를 만들지 않고 확인)
+    private var hasHighlights: Bool { !allClips.isEmpty || heatmaps.contains { $0.buckets.contains { $0 > 0 } } }
+
     var body: some View {
+        let counts = clipCounts
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if !downloader.jobs.isEmpty { downloads }
@@ -64,7 +70,7 @@ struct VaultListView: View {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 16) {
                         ForEach(shown) { item in
                             MediaCard(item: item, blurred: blur && !revealed.contains(item.id),
-                                      clipCount: allClips.filter { $0.mediaID == item.id }.count)
+                                      clipCount: counts[item.id] ?? 0)
                                 .onTapGesture {
                                     if blur && !revealed.contains(item.id) { revealed.insert(item.id) }
                                     else { playing = PlayerTarget(mode: .single(item)) }
@@ -83,12 +89,12 @@ struct VaultListView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showFeed = true } label: { Image(systemName: "rectangle.stack") }
                     .accessibilityLabel("세로 하이라이트 피드")
-                    .disabled(reelClips().isEmpty)
+                    .disabled(!hasHighlights)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { playReel() } label: { Image(systemName: "sparkles.tv") }
                     .accessibilityLabel("하이라이트 릴")
-                    .disabled(reelClips().isEmpty)
+                    .disabled(!hasHighlights)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {

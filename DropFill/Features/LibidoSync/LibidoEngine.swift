@@ -4,6 +4,7 @@ import SwiftData
 /// 자위·엣징·관계 이벤트
 @Model
 final class LibidoLog {
+    #Index<LibidoLog>([\.timestamp], [\.type])
     enum Kind: String, CaseIterable { case soloRelease, soloEdgingOnly, partnerIntimacy
         var title: String {
             switch self {

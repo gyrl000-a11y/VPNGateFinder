@@ -3,11 +3,12 @@ import UIKit
 
 /// 앱과 키보드가 같이 쓰는 클립보드 기록 (화면용)
 @MainActor
-final class ClipModel: ObservableObject {
+@Observable
+final class ClipModel {
     static let shared = ClipModel()
     let store = ClipStore.makeDefault(isExtension: false)
-    @Published private(set) var data = ClipData()
-    @Published var toast: String?
+    private(set) var data = ClipData()
+    var toast: String?
 
     init() { reload() }
 
@@ -42,14 +43,14 @@ final class ClipModel: ObservableObject {
     private func flash(_ t: String) {
         toast = t
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            try? await Task.sleep(for: .seconds(1.5))
             if self.toast == t { self.toast = nil }
         }
     }
 }
 
 struct ClipboardView: View {
-    @ObservedObject private var m = ClipModel.shared
+    private let m = ClipModel.shared
     @State private var query = ""
     @State private var confirmClear = false
 
@@ -111,7 +112,7 @@ struct ClipboardView: View {
             .searchable(text: $query, prompt: "기록 검색")
             .navigationTitle("클립보드")
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     // 시스템 붙여넣기 버튼: 누를 때는 확인창 없이 현재 클립보드를 저장
                     PasteButton(payloadType: String.self) { strings in
                         Task { @MainActor in m.add(strings.joined(separator: "\n")) }

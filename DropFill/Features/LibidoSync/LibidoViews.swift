@@ -30,10 +30,16 @@ enum LibidoQuickLog {
     }
 
     static func input(context ctx: ModelContext) -> (LibidoInput, EnergySaveConfig?) {
-        let logs = (try? ctx.fetch(FetchDescriptor<LibidoLog>())) ?? []
-        let records = (try? ctx.fetch(FetchDescriptor<CycleRecord>())) ?? []
-        let cs = (try? ctx.fetch(FetchDescriptor<CycleSettings>()))?.first
         let cfg = (try? ctx.fetch(FetchDescriptor<EnergySaveConfig>()))?.first
+        return (input(logs: (try? ctx.fetch(FetchDescriptor<LibidoLog>())) ?? [],
+                      records: (try? ctx.fetch(FetchDescriptor<CycleRecord>())) ?? [],
+                      cycleSettings: (try? ctx.fetch(FetchDescriptor<CycleSettings>()))?.first,
+                      config: cfg), cfg)
+    }
+
+    /// 이미 가진 목록(@Query)으로 만들기 — 화면을 그릴 때마다 DB를 다시 읽지 않게
+    static func input(logs: [LibidoLog], records: [CycleRecord], cycleSettings cs: CycleSettings?,
+                      config cfg: EnergySaveConfig?) -> LibidoInput {
         let periods = records.map(\.period)
         let stats = CycleCalculator.stats(periods: periods, defaultCycle: cs?.defaultCycleLength ?? 28,
                                           defaultPeriod: cs?.defaultPeriodLength ?? 5,
@@ -47,7 +53,7 @@ enum LibidoQuickLog {
             i.includeWeekends = c.includeWeekends
             i.customTargetDates = c.customTargetDates
         }
-        return (i, cfg)
+        return i
     }
 }
 
@@ -81,6 +87,7 @@ struct LibidoSyncDashboardView: View {
     @Query(sort: \LibidoLog.timestamp, order: .reverse) private var logs: [LibidoLog]
     @Query private var configs: [EnergySaveConfig]
     @Query private var records: [CycleRecord]
+    @Query private var cycleSettings: [CycleSettings]
     @State private var partnerSheet = false
     @State private var showSettings = false
     @State private var tick = Date()
@@ -88,7 +95,7 @@ struct LibidoSyncDashboardView: View {
     private var cfg: EnergySaveConfig? { configs.first }
 
     var body: some View {
-        let input = LibidoQuickLog.input(context: ctx).0
+        let input = LibidoQuickLog.input(logs: logs, records: records, cycleSettings: cycleSettings.first, config: cfg)
         let r = LibidoStateEngine.evaluate(input, now: tick)
         let rec = OptimalSaveAnalyzer.recommend(input.events, now: tick)
         List {
@@ -168,7 +175,7 @@ struct LibidoSyncDashboardView: View {
                 Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }.accessibilityLabel("비축 설정")
             }
         }
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaBar(edge: .bottom) {
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
                     quick("솔로 완료", "plus") { LibidoQuickLog.addSoloToday(context: ctx); tick = Date() }
@@ -492,7 +499,7 @@ struct SoftLockGate<Content: View>: View {
                     left = r.state.softLockSeconds(cfg)
                     if left == 0 { passed = true; return }
                     while left > 0 {
-                        try? await Task.sleep(nanoseconds: 1_000_000_000)
+                        try? await Task.sleep(for: .seconds(1))
                         left -= 1
                     }
                 }

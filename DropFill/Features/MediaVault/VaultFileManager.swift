@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import Observation
 import UIKit
 
 /// 보관함 폴더: 앱 샌드박스 Application Support/Vault (사진첩 권한 안 씀, iCloud 백업 제외, 잠금 중 읽기 불가)
@@ -87,7 +88,8 @@ struct DetectedMedia: Identifiable, Hashable {
 
 /// 영상 내려받기: MP4는 URLSession, HLS(.m3u8)는 AVAssetDownloadURLSession
 @MainActor
-final class VaultDownloader: NSObject, ObservableObject {
+@Observable
+final class VaultDownloader: NSObject {
     static let shared = VaultDownloader()
 
     struct Job: Identifiable {
@@ -98,18 +100,18 @@ final class VaultDownloader: NSObject, ObservableObject {
         var done = false
     }
 
-    @Published private(set) var jobs: [Job] = []
+    private(set) var jobs: [Job] = []
     /// 완료되면 (파일 이름, HLS 여부, 원본) → 보관함에 기록
-    var onFinished: ((String, Bool, DetectedMedia) -> Void)?
+    @ObservationIgnored var onFinished: ((String, Bool, DetectedMedia) -> Void)?
 
-    private var mp4Tasks: [Int: (UUID, DetectedMedia)] = [:]
-    private var hlsTasks: [Int: (UUID, DetectedMedia)] = [:]
-    private var hlsLocations: [Int: URL] = [:]
+    @ObservationIgnored private var mp4Tasks: [Int: (UUID, DetectedMedia)] = [:]
+    @ObservationIgnored private var hlsTasks: [Int: (UUID, DetectedMedia)] = [:]
+    @ObservationIgnored private var hlsLocations: [Int: URL] = [:]
 
-    private lazy var session: URLSession = {
+    @ObservationIgnored private lazy var session: URLSession = {
         URLSession(configuration: .default, delegate: self, delegateQueue: .main)
     }()
-    private lazy var hlsSession: AVAssetDownloadURLSession = {
+    @ObservationIgnored private lazy var hlsSession: AVAssetDownloadURLSession = {
         let cfg = URLSessionConfiguration.background(withIdentifier: "app.personal.dropfill.hls")
         return AVAssetDownloadURLSession(configuration: cfg, assetDownloadDelegate: self, delegateQueue: .main)
     }()

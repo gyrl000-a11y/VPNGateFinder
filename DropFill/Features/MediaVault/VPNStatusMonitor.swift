@@ -1,22 +1,22 @@
 import Foundation
 import Network
+import Observation
 import UIKit
 
 /// VPN 터널이 켜져 있는지 감지. 무료 사이드로드는 NetworkExtension 권한이 없어서
 /// 앱이 VPN을 직접 켜지는 못하고, 설치된 VPN 앱이나 단축어를 열어 준다.
 @MainActor
-final class VPNStatusMonitor: ObservableObject {
+@Observable
+final class VPNStatusMonitor {
     static let shared = VPNStatusMonitor()
-
-    @Published private(set) var isOn = false
-    private let monitor = NWPathMonitor()
-
     private static let launchKey = "vpnLaunchURL"
 
-    /// 사용자가 정한 VPN 켜기 주소 (예: 단축어 실행 링크, VPN 앱 URL 스킴)
-    var launchURLString: String {
-        get { UserDefaults.standard.string(forKey: Self.launchKey) ?? "" }
-        set { UserDefaults.standard.set(newValue, forKey: Self.launchKey); objectWillChange.send() }
+    private(set) var isOn = false
+    private let monitor = NWPathMonitor()
+
+    /// 사용자가 정한 VPN 켜기 주소 (예: 단축어 이름, VPN 앱 URL 스킴)
+    var launchURLString: String = UserDefaults.standard.string(forKey: "vpnLaunchURL") ?? "" {
+        didSet { UserDefaults.standard.set(launchURLString, forKey: Self.launchKey) }
     }
 
     init() {
@@ -27,7 +27,10 @@ final class VPNStatusMonitor: ObservableObject {
         monitor.start(queue: DispatchQueue(label: "vpn.monitor"))
     }
 
-    func refresh() { isOn = Self.detect() }
+    func refresh() {
+        let now = Self.detect()
+        if now != isOn { isOn = now }
+    }
 
     /// 시스템 프록시 설정의 __SCOPED__ 목록에 터널 인터페이스(utun/ipsec/ppp/tap/tun)가 있으면 VPN 사용 중
     nonisolated static func detect() -> Bool {

@@ -144,7 +144,7 @@ struct ChallengeCardView: View {
             }
         }
         .navigationTitle("오늘의 챌린지")
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaBar(edge: .bottom) {
             GlassEffectContainer(spacing: 10) {
                 HStack(spacing: 10) {
                     Button { reroll() } label: { Label("다시 뽑기", systemImage: "dice").frame(maxWidth: .infinity) }

@@ -43,7 +43,7 @@ struct JSONFile: FileDocument {
 struct SiteDirectoryView: View {
     @Environment(\.modelContext) private var ctx
     @Query(sort: [SortDescriptor(\BookmarkSite.sortOrder), SortDescriptor(\BookmarkSite.title)]) private var sites: [BookmarkSite]
-    @ObservedObject private var vpn = VPNStatusMonitor.shared
+    @Bindable private var vpn = VPNStatusMonitor.shared
     @State private var query = ""
     @State private var editing: BookmarkSite?
     @State private var adding = false
@@ -285,7 +285,7 @@ private struct SiteEditSheet: View {
 }
 
 private struct BrowserSettingsSheet: View {
-    @ObservedObject private var vpn = VPNStatusMonitor.shared
+    @Bindable private var vpn = VPNStatusMonitor.shared
     @Environment(\.dismiss) private var dismiss
     @State private var launch = ""
     @State private var proxy = BrowserProxy.saved

@@ -1,30 +1,33 @@
+import Observation
 import SwiftUI
 import UIKit
 import WebKit
 
+/// @Observable: 화면은 읽은 값이 바뀔 때만 갱신. ObservableObject는 @StateObject로 한 번만 만들기 위해 남겨 둠
+@Observable
 final class BrowserModel: NSObject, ObservableObject {
     let site: Site
     let webView: WKWebView
     let container = UIView()
 
-    @Published var canGoBack = false
-    @Published var canGoForward = false
-    @Published var isLoading = false
-    @Published var progress = 0.0
-    @Published var toast: String?
-    @Published var gate: Gate = .none
-    @Published var gateInfo = ""
+    var canGoBack = false
+    var canGoForward = false
+    var isLoading = false
+    var progress = 0.0
+    var toast: String?
+    var gate: Gate = .none
+    var gateInfo = ""
     /// 진단 모드: 프레임(주소)별 입력칸 목록
-    @Published var diag: [String: String] = [:]
+    var diag: [String: String] = [:]
     var diagText: String {
         diag.sorted { $0.key < $1.key }.map { "### \($0.key)\n\($0.value)" }.joined(separator: "\n\n")
     }
 
-    private var popup: WKWebView?
-    private var popupHolder: UIView?
-    private var toastWork: DispatchWorkItem?
-    private var lastAdded = Date.distantPast
-    private var observations: [NSKeyValueObservation] = []
+    @ObservationIgnored private var popup: WKWebView?
+    @ObservationIgnored private var popupHolder: UIView?
+    @ObservationIgnored private var toastTask: Task<Void, Never>?
+    @ObservationIgnored private var lastAdded = Date.distantPast
+    @ObservationIgnored private var observations: [NSKeyValueObservation] = []
 
     init(site: Site, autoload: Bool = true) {
         self.site = site
@@ -52,7 +55,7 @@ final class BrowserModel: NSObject, ObservableObject {
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
-        if #available(iOS 16.4, *) { webView.isInspectable = true }
+        webView.isInspectable = true
 
         container.backgroundColor = .systemBackground
         pin(webView, in: container)
@@ -109,11 +112,13 @@ final class BrowserModel: NSObject, ObservableObject {
     }
 
     func showToast(_ text: String, seconds: Double = 1.8) {
-        toastWork?.cancel()
+        toastTask?.cancel()
         withAnimation { toast = text }
-        let work = DispatchWorkItem { [weak self] in withAnimation { self?.toast = nil } }
-        toastWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+        toastTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            withAnimation { self?.toast = nil }
+        }
     }
 
     /// 대기열·캡차 상태 변화

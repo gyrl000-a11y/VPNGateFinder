@@ -1,4 +1,5 @@
 import Network
+import Observation
 import SwiftUI
 import WebKit
 
@@ -69,20 +70,23 @@ struct BrowserProxy: Codable, Equatable {
 
 /// 사파리·드랍필 브라우저와 완전히 분리된 비영구 브라우저 세션.
 /// 광고·팝업·외부 앱 강제 이동을 막고, 페이지의 영상 주소를 찾아 보관함에 저장할 수 있게 한다.
+/// @Observable(화면 갱신) + ObservableObject(@StateObject로 웹뷰를 한 번만 만들기)
 @MainActor
+@Observable
 final class StealthBrowserModel: NSObject, ObservableObject {
-    @Published var canGoBack = false
-    @Published var canGoForward = false
-    @Published var isLoading = false
-    @Published var progress = 0.0
-    @Published var title = ""
-    @Published var urlText = ""
-    @Published var detected: [DetectedMedia] = []
-    @Published var blockedPopups = 0
-    @Published var toast: String?
+    var canGoBack = false
+    var canGoForward = false
+    var isLoading = false
+    var progress = 0.0
+    var title = ""
+    var urlText = ""
+    var detected: [DetectedMedia] = []
+    var blockedPopups = 0
+    var toast: String?
 
+    /// 세션을 지우면 새 웹뷰로 바뀌므로 추적함
     private(set) var webView: WKWebView
-    private var observers: [NSKeyValueObservation] = []
+    @ObservationIgnored private var observers: [NSKeyValueObservation] = []
     let site: BookmarkSite?
 
     init(site: BookmarkSite?) {
@@ -150,14 +154,13 @@ final class StealthBrowserModel: NSObject, ObservableObject {
         blockedPopups = 0
         title = ""
         urlText = ""
-        objectWillChange.send()
         flash("세션을 지웠어요")
     }
 
     func flash(_ t: String) {
         toast = t
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            try? await Task.sleep(for: .seconds(1.6))
             if toast == t { toast = nil }
         }
     }
@@ -258,8 +261,7 @@ extension StealthBrowserModel: WKNavigationDelegate, WKUIDelegate {
 /// 비영구 브라우저 화면
 struct StealthBrowserView: View {
     @StateObject private var m: StealthBrowserModel
-    @ObservedObject private var vpn = VPNStatusMonitor.shared
-    @ObservedObject private var downloader = VaultDownloader.shared
+    private let vpn = VPNStatusMonitor.shared
     @Environment(\.scenePhase) private var phase
     @State private var held: URL?
     @State private var showMedia = false
@@ -406,8 +408,8 @@ struct StealthBrowserView: View {
 
 /// 찾은 영상 목록 → 보관함에 저장
 private struct MediaSaveSheet: View {
-    @ObservedObject var model: StealthBrowserModel
-    @ObservedObject private var downloader = VaultDownloader.shared
+    let model: StealthBrowserModel
+    private let downloader = VaultDownloader.shared
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {

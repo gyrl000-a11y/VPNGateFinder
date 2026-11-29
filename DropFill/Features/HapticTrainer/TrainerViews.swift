@@ -1,3 +1,4 @@
+import Observation
 import SwiftData
 import SwiftUI
 import UIKit
@@ -87,7 +88,7 @@ struct TrainerDashboardView: View {
                     .accessibilityLabel("트레이너 설정")
             }
         }
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaBar(edge: .bottom) {
             GlassEffectContainer(spacing: 10) {
                 HStack(spacing: 10) {
                     Button { runningKegel = true } label: {
@@ -143,14 +144,15 @@ struct TrainerDashboardView: View {
 // MARK: - 케겔 세션
 
 @MainActor
+@Observable
 final class KegelRunner: ObservableObject {
     let steps: [PFMTProgram.Step]
     let week: Int
-    @Published private(set) var index = 0
-    @Published private(set) var left = 0.0
-    @Published private(set) var running = false
-    @Published private(set) var finished = false
-    private var task: Task<Void, Never>?
+    private(set) var index = 0
+    private(set) var left = 0.0
+    private(set) var running = false
+    private(set) var finished = false
+    @ObservationIgnored private var task: Task<Void, Never>?
 
     init(week: Int) {
         self.week = week
@@ -172,7 +174,7 @@ final class KegelRunner: ObservableObject {
         task = Task { [weak self] in
             while let self, self.running, let st = self.current {
                 if self.left <= 0 { self.left = st.seconds; TrainingCue.step(st) }
-                try? await Task.sleep(nanoseconds: 100_000_000)
+                try? await Task.sleep(for: .milliseconds(100))
                 guard self.running else { break }
                 self.left -= 0.1
                 if self.left <= 0.0001 {
@@ -305,15 +307,16 @@ struct KegelSessionView: View {
 // MARK: - 엣징 페이서 (임상 5+1 스톱-스타트 + 괄약근 이완)
 
 @MainActor
+@Observable
 final class EdgingRunner: ObservableObject {
     let stage: Int
     let cooldown: Int
-    @Published private(set) var elapsed = 0
-    @Published private(set) var stops = 0
-    @Published private(set) var coolLeft: Int?
-    @Published private(set) var breathIn = true
-    @Published private(set) var started = false
-    private var task: Task<Void, Never>?
+    private(set) var elapsed = 0
+    private(set) var stops = 0
+    private(set) var coolLeft: Int?
+    private(set) var breathIn = true
+    private(set) var started = false
+    @ObservationIgnored private var task: Task<Void, Never>?
 
     init(stage: Int, cooldown: Int) {
         self.stage = stage
@@ -328,7 +331,7 @@ final class EdgingRunner: ObservableObject {
         UIApplication.shared.isIdleTimerDisabled = true
         task = Task { [weak self] in
             while let self, !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                try? await Task.sleep(for: .seconds(1))
                 self.elapsed += 1
                 if let c = self.coolLeft {
                     let n = c - 1

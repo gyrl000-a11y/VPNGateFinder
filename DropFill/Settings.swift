@@ -1,3 +1,4 @@
+import Observation
 import Foundation
 import Security
 
@@ -164,26 +165,28 @@ enum Keychain {
     }
 }
 
-final class SettingsStore: ObservableObject {
+/// 앱 설정. @Observable이라 화면은 실제로 읽은 값이 바뀔 때만 다시 그린다
+@Observable
+final class SettingsStore {
     static let shared = SettingsStore()
     private let ud = UserDefaults.standard
 
-    @Published var profile: Profile { didSet { saveJSON(profile, "profile") } }
-    @Published var card: CardInfo { didSet { saveCard() } }
-    @Published var autofillOn: Bool { didSet { ud.set(autofillOn, forKey: "autofillOn") } }
-    @Published var autoCheckoutOn: Bool { didSet { ud.set(autoCheckoutOn, forKey: "autoCheckoutOn") } }
-    @Published var supremeHome: String { didSet { ud.set(supremeHome, forKey: "home.supreme") } }
-    @Published var palaceHome: String { didSet { ud.set(palaceHome, forKey: "home.palace") } }
-    @Published var extraCardHosts: String { didSet { ud.set(extraCardHosts, forKey: "extraCardHosts") } }
-    @Published var autoAgree: Bool { didSet { ud.set(autoAgree, forKey: "autoAgree") } }
-    @Published var diagMode: Bool { didSet { ud.set(diagMode, forKey: "diagMode") } }
-    @Published var supremeLang: AddressLang { didSet { ud.set(supremeLang.rawValue, forKey: "lang.supreme") } }
-    @Published var palaceLang: AddressLang { didSet { ud.set(palaceLang.rawValue, forKey: "lang.palace") } }
-    @Published var resumeLastPage: Bool { didSet { ud.set(resumeLastPage, forKey: "resumeLastPage") } }
-    @Published var keepAliveInQueue: Bool { didSet { ud.set(keepAliveInQueue, forKey: "keepAliveInQueue") } }
-    @Published var supremeAlarm: DropAlarmSetting { didSet { saveJSON(supremeAlarm, "alarm.supreme"); DropAlarm.reschedule() } }
-    @Published var palaceAlarm: DropAlarmSetting { didSet { saveJSON(palaceAlarm, "alarm.palace"); DropAlarm.reschedule() } }
-    @Published private(set) var cardInKeychain = true
+    var profile: Profile { didSet { saveJSON(profile, "profile") } }
+    var card: CardInfo { didSet { saveCard() } }
+    var autofillOn: Bool { didSet { ud.set(autofillOn, forKey: "autofillOn") } }
+    var autoCheckoutOn: Bool { didSet { ud.set(autoCheckoutOn, forKey: "autoCheckoutOn") } }
+    var supremeHome: String { didSet { ud.set(supremeHome, forKey: "home.supreme") } }
+    var palaceHome: String { didSet { ud.set(palaceHome, forKey: "home.palace") } }
+    var extraCardHosts: String { didSet { ud.set(extraCardHosts, forKey: "extraCardHosts") } }
+    var autoAgree: Bool { didSet { ud.set(autoAgree, forKey: "autoAgree") } }
+    var diagMode: Bool { didSet { ud.set(diagMode, forKey: "diagMode") } }
+    var supremeLang: AddressLang { didSet { ud.set(supremeLang.rawValue, forKey: "lang.supreme") } }
+    var palaceLang: AddressLang { didSet { ud.set(palaceLang.rawValue, forKey: "lang.palace") } }
+    var resumeLastPage: Bool { didSet { ud.set(resumeLastPage, forKey: "resumeLastPage") } }
+    var keepAliveInQueue: Bool { didSet { ud.set(keepAliveInQueue, forKey: "keepAliveInQueue") } }
+    var supremeAlarm: DropAlarmSetting { didSet { saveJSON(supremeAlarm, "alarm.supreme"); DropAlarm.reschedule() } }
+    var palaceAlarm: DropAlarmSetting { didSet { saveJSON(palaceAlarm, "alarm.palace"); DropAlarm.reschedule() } }
+    private(set) var cardInKeychain = true
 
     private init() {
         profile = SettingsStore.loadJSON(Profile.self, "profile") ?? Profile()

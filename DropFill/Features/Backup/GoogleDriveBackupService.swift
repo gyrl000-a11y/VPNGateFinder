@@ -1,6 +1,7 @@
 import AuthenticationServices
 import CryptoKit
 import Foundation
+import Observation
 import Security
 import SwiftData
 import UIKit
@@ -45,7 +46,8 @@ enum SecureStore {
 /// Google Drive 전용 폴더(AppBackups)에 .vaultbak 자동 백업. 서버 없이 앱이 Drive REST API를 직접 부름.
 /// 권한은 drive.file만: 이 앱이 만든 폴더·파일만 볼 수 있다.
 @MainActor
-final class GoogleDriveBackupService: NSObject, ObservableObject, ASWebAuthenticationPresentationContextProviding {
+@Observable
+final class GoogleDriveBackupService: NSObject, ASWebAuthenticationPresentationContextProviding {
     static let shared = GoogleDriveBackupService()
 
     static let scope = "https://www.googleapis.com/auth/drive.file"
@@ -53,15 +55,18 @@ final class GoogleDriveBackupService: NSObject, ObservableObject, ASWebAuthentic
     static let fileName = "DropFill.vaultbak"
     private static let clientKey = "googleClientID"
     /// 로그인 창이 끝날 때까지 붙잡아 둠
-    private var authSession: ASWebAuthenticationSession?
+    @ObservationIgnored private var authSession: ASWebAuthenticationSession?
 
-    @Published private(set) var signedIn = SecureStore.get("refresh") != nil
-    @Published private(set) var busy = false
-    @Published var status: String?
+    private(set) var signedIn = SecureStore.get("refresh") != nil
+    private(set) var busy = false
+    var status: String?
 
-    var clientID: String {
-        get { UserDefaults.standard.string(forKey: Self.clientKey) ?? "" }
-        set { UserDefaults.standard.set(newValue.trimmingCharacters(in: .whitespaces), forKey: Self.clientKey); objectWillChange.send() }
+    var clientID: String = UserDefaults.standard.string(forKey: "googleClientID") ?? "" {
+        didSet {
+            let trimmed = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed != clientID { clientID = trimmed; return }
+            UserDefaults.standard.set(clientID, forKey: Self.clientKey)
+        }
     }
 
     /// iOS용 OAuth 클라이언트의 리디렉션: com.googleusercontent.apps.<번호>:/oauthredirect
@@ -243,13 +248,13 @@ final class GoogleDriveBackupService: NSObject, ObservableObject, ASWebAuthentic
 
     // MARK: 자동 백업
 
-    private var debounce: Task<Void, Never>?
+    @ObservationIgnored private var debounce: Task<Void, Never>?
 
     /// 주요 기록을 추가하면 60초 뒤 (그동안 또 바뀌면 다시 60초) 백업
     func noteChange(_ container: ModelContainer?) {
         debounce?.cancel()
         debounce = Task {
-            try? await Task.sleep(nanoseconds: 60_000_000_000)
+            try? await Task.sleep(for: .seconds(60))
             if !Task.isCancelled { await autoBackupIfDue(container, force: true) }
         }
     }
