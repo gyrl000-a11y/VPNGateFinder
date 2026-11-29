@@ -75,7 +75,8 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 
 - 사용자는 Mac이 없다. 로컬에서 Xcode 빌드를 돌릴 수 없으니 **빌드·테스트는 GitHub Actions**(`.github/workflows/dropfill.yml`)로 한다.
 - 이 브랜치는 `dropfill`이다. `main`은 별개 앱(VPNGateFinder)이니 건드리지 않는다.
-- `dropfill`에 push하면: jsdom 스크립트 테스트 → 시뮬레이터 실제 WebKit 단위·UI 테스트 → 덮어쓰기 설치 후 설정 유지 검사 → 서명 없는 IPA 빌드 → Releases `dropfill-latest`에 게시.
+- `dropfill`에 push하면: jsdom 스크립트 테스트 → (동시에) `ios` 작업: 시뮬레이터 실제 WebKit 단위·UI 테스트·덮어쓰기 설치 후 설정 유지 검사 / `device` 작업: 서명 없는 Release IPA 빌드 → 둘 다 통과하면 `publish` 작업이 Releases `dropfill-latest`에 게시. (한 작업에 다 넣으면 러너 시간 한도로 취소됨)
+- iOS 27 시뮬레이터 WebKit이 가끔 통째로 멈춘다: 단위 테스트는 3회 재시도 + `scripts/flaky_ok.py`가 마지막 결과로 판정. 장바구니 WebKit 테스트(`testCartAgreeThenCheckout`)는 시뮬레이터에서 건너뛰고 jsdom 8b가 같은 흐름을 검사.
 - 테스트 로그·스크린샷은 `dropfill-test-results` 브랜치에 저장된다. 실패하면 `gh run view --log-failed` 또는 그 브랜치를 본다.
 - 로컬에서 돌릴 수 있는 것: `npm i --no-save jsdom@24 && node js/test.js . && node js/gatetest.js .`
 
