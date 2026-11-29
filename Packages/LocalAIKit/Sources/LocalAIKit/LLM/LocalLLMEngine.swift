@@ -23,10 +23,10 @@ public final class LocalChatModel {
     let session: LocalChatSession?
     let preset: ScenarioPreset?
     let model: InstalledAIModel
-    @ObservationIgnored private let ctx: ModelContext
+    @ObservationIgnored private let ctx: SwiftData.ModelContext
     @ObservationIgnored private var task: Task<Void, Never>?
 
-    public init(model: InstalledAIModel, preset: ScenarioPreset?, session: LocalChatSession?, ephemeral: Bool, context: ModelContext) {
+    public init(model: InstalledAIModel, preset: ScenarioPreset?, session: LocalChatSession?, ephemeral: Bool, context: SwiftData.ModelContext) {
         self.model = model
         self.preset = preset
         self.session = session
