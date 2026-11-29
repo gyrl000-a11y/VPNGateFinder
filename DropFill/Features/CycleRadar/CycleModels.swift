@@ -57,6 +57,7 @@ enum PrivateStore {
         BookmarkSite.self, VaultMediaItem.self, MediaClip.self, MediaWatchHeatmap.self,
         PFMTSessionLog.self, EdgingSessionLog.self, TrainerSettings.self,
         LibidoLog.self, EnergySaveConfig.self,
+        BackupSettings.self, RhythmPresetConfig.self, ChallengeSessionLog.self,
     ]
 
     static let container: ModelContainer? = {

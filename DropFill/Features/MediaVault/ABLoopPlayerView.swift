@@ -34,6 +34,8 @@ struct ABLoopPlayerView: View {
     @State private var hideTask: Task<Void, Never>?
     @State private var showClips = false
     @State private var dragStart: (brightness: CGFloat, volume: Float)?
+    @StateObject private var pacer = RhythmPacerEngine(preset: .edgingBreak, durationMin: 15)
+    @State private var showPacer = false
 
     init(mode: ABPlayerModel.Mode, context: ModelContext) {
         _m = StateObject(wrappedValue: ABPlayerModel(mode: mode, context: context))
@@ -43,6 +45,8 @@ struct ABLoopPlayerView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             VideoSurface(player: m.player).ignoresSafeArea()
+                .blur(radius: showPacer && pacer.inBreak ? 30 : 0)
+            if showPacer { EdgePulseOverlayView(engine: pacer) }
             gestureLayer
             if controls { controlsLayer.transition(.opacity) }
             if let left = m.breathingLeft { breathingOverlay(left) }
@@ -63,7 +67,11 @@ struct ABLoopPlayerView: View {
         .persistentSystemOverlays(controls ? .automatic : .hidden)
         .sheet(isPresented: $showClips) { ClipListSheet(model: m) }
         .onAppear { scheduleHide() }
-        .onDisappear { m.stop() }
+        .onDisappear { m.stop(); pacer.pause() }
+        .onChange(of: pacer.inBreak) { _, b in
+            // 임계점 브레이크 정지 구간: 영상도 멈췄다가 다시
+            if b { m.pause() } else if m.breathingLeft == nil { m.play() }
+        }
         .onChange(of: phase) { _, p in
             // 앱이 뒤로 가면 바로 멈추고 소리 끔
             if p != .active { m.pause() }
@@ -140,6 +148,14 @@ struct ABLoopPlayerView: View {
                 .accessibilityLabel("닫기")
                 Text(m.title).font(.subheadline.weight(.semibold)).lineLimit(1).foregroundStyle(.white)
                 Spacer()
+                Button {
+                    showPacer.toggle()
+                    if showPacer { pacer.start() } else { pacer.pause() }
+                } label: {
+                    Image(systemName: "metronome").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44)
+                }
+                .glassEffect(showPacer ? Glass.regular.tint(Color.purple.opacity(0.5)).interactive() : Glass.regular.interactive(), in: .circle)
+                .accessibilityLabel("페이스 메이커")
                 Button { showClips = true } label: {
                     Image(systemName: "list.bullet").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44)
                 }
@@ -162,6 +178,7 @@ struct ABLoopPlayerView: View {
             Spacer()
 
             VStack(spacing: 12) {
+                if showPacer { PacerMiniControls(engine: pacer) }
                 HeatmapTimeline(model: m) { scheduleHide() }
                 HStack {
                     Text(format(m.currentTime)).monospacedDigit()

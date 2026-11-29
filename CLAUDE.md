@@ -75,7 +75,10 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 - 모듈 3 (`DropFill/Features/HapticTrainer/`): `PFMTProgram`(12주 표, 역케겔 쿨다운 항상 마지막, 엣징 승급 규칙), `HapticCoachEngine`(CoreHaptics 4파형 + 비트, 엔진 자동 복구), `AudioPulseCoach`(AVAudioSourceNode 사인파, 이어폰일 때만 소리), `TrainingCue`(햅틱/소리 모드 묶음), `TrainerViews`.
   - 오디오 렌더 블록은 `nonisolated static`에서 만든다 (메인 액터 클로저를 오디오 스레드에서 부르면 Swift 6에서 죽음).
 - 모듈 4 (`DropFill/Features/LibidoSync/`): `LibidoStateEngine`(4단계: 감도 리셋 > 실전 피크 > 에너지 비축 > 자유), `OptimalSaveAnalyzer`(관계 컨디션 × 직전 비축 시간·7일 횟수, 샘플 5개 이상), `SoloLogEditorView`, `SoftLockGate`(비축·리셋 중 사이트·보관함 열기 전 쉬어 가기, 우회 가능).
-- 다음 단계: Phase 2 백업(.vaultbak AES-GCM + Google Drive drive.file), Phase 3(쇼츠 피드·리듬 페이스메이커·챌린지 디렉터).
+- 백업 (`DropFill/Features/Backup/`): `.vaultbak` = [버전 1B][Salt 16][Nonce 12][암호문][Tag 16], AES-GCM. 키는 **PBKDF2-SHA256 600,000회** (명세의 HKDF만으로는 비밀번호 대입에 약해서 바꿈). `BackupPayload`에 개인 탭 모델을 전부 넣고(영상 파일 제외), 새 모델을 만들면 여기에도 추가한다. 복원은 덮어쓰기 / UUID 병합.
+  - Google Drive: `drive.file` 범위만, PKCE + `ASWebAuthenticationSession`, 토큰·자동 백업 비밀번호는 키체인(`AfterFirstUnlockThisDeviceOnly`). 클라이언트 ID는 사용자가 설정에 넣는다(코드에 넣지 말 것).
+- Phase 3: `ShortsFeed`(세로 페이징 + AVPlayer 3칸 풀), `RhythmPacer`(마스터 클럭, 4가지 커브, 테두리 펄스·햅틱·이어폰 동기화, 플레이어·피드 위 HUD), `ChallengeDirector`(규칙 기반 미션, 연속 달성).
+- 테스트에서 `@MainActor` 타입의 정적 함수를 부르면 컴파일 오류가 난다. 순수 계산 함수는 `nonisolated static`으로 두거나 테스트를 `@MainActor`로.
 - 단위 테스트 창은 앱의 실제 `UIWindowScene`에 붙인다. iOS 27부터 장면 없는 `UIWindow(frame:)`은 배치되지 않아 웹뷰 크기가 0이 된다.
 
 ## 클립보드 기능 규칙

@@ -1,0 +1,323 @@
+import Foundation
+import SwiftUI
+import UIKit
+
+/// 마스터 클럭: 현재 BPM에 맞춰 비트마다 화면 테두리 펄스·햅틱·이어폰 톤을 함께 낸다
+@MainActor
+final class RhythmPacerEngine: ObservableObject {
+    @Published var preset: RhythmPreset { didSet { rebuild() } }
+    @Published var durationMin: Int { didSet { rebuild() } }
+    @Published var edgePulse = true
+    @Published var haptic = true
+    @Published var audio = true
+    /// 사용자가 ±10씩 더한 값
+    @Published var offset = 0.0
+
+    @Published private(set) var running = false
+    @Published private(set) var elapsed = 0.0
+    @Published private(set) var bpm = 0.0
+    @Published private(set) var beat = 0
+    @Published private(set) var inBreak = false
+    @Published private(set) var breathIn = true
+    @Published private(set) var finished = false
+
+    private var curve: RhythmCurve
+    private var task: Task<Void, Never>?
+
+    init(preset: RhythmPreset = .gradualBuild, durationMin: Int = 8) {
+        self.preset = preset
+        self.durationMin = durationMin
+        curve = RhythmCurve(preset: preset, duration: Double(durationMin) * 60)
+    }
+
+    var remaining: Double { max(0, Double(durationMin) * 60 - elapsed) }
+
+    private func rebuild() {
+        curve = RhythmCurve(preset: preset, duration: Double(durationMin) * 60)
+    }
+
+    func start() {
+        guard !running else { return }
+        if finished { elapsed = 0; finished = false; beat = 0 }
+        running = true
+        UIApplication.shared.isIdleTimerDisabled = true
+        let clock = ContinuousClock()
+        task = Task { [weak self] in
+            var last = clock.now
+            var sinceBeat = 0.0
+            var lastBreathPhase = -1
+            while let self, self.running, !Task.isCancelled {
+                try? await clock.sleep(for: .milliseconds(20))
+                let now = clock.now
+                let dt = Double((now - last).components.attoseconds) / 1e18 + Double((now - last).components.seconds)
+                last = now
+                self.elapsed += dt
+                if self.elapsed >= Double(self.durationMin) * 60 { self.finish(); break }
+
+                let br = self.curve.isBreak(at: self.elapsed)
+                if br != self.inBreak { self.inBreak = br; sinceBeat = 0 }
+                if br {
+                    // 정지 구간: 4초 들숨 / 4초 날숨 호흡 웨이브
+                    let phase = Int(self.elapsed.truncatingRemainder(dividingBy: 80) - 60) / 4
+                    if phase != lastBreathPhase {
+                        lastBreathPhase = phase
+                        self.breathIn = phase % 2 == 0
+                        if self.haptic || self.audio { TrainingCue.breath(4, inhale: self.breathIn) }
+                    }
+                    self.bpm = 0
+                    continue
+                }
+                lastBreathPhase = -1
+                let b = min(180, max(40, self.curve.bpm(at: self.elapsed) + self.offset))
+                self.bpm = b
+                sinceBeat += dt
+                if sinceBeat >= 60.0 / b {
+                    sinceBeat = 0
+                    self.beat += 1
+                    self.fireBeat(b)
+                }
+            }
+        }
+    }
+
+    private func fireBeat(_ b: Double) {
+        let prev = TrainingCue.mode
+        // 이 화면의 햅틱·소리 스위치를 반영
+        switch (haptic, audio) {
+        case (true, true): TrainingCue.mode = .both
+        case (false, true): TrainingCue.mode = .audioOnly
+        case (true, false): TrainingCue.mode = .off
+        case (false, false): return
+        }
+        TrainingCue.beat(bpm: b)
+        TrainingCue.mode = prev
+    }
+
+    func pause() {
+        running = false
+        task?.cancel()
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    func toggle() { running ? pause() : start() }
+
+    func finish() {
+        running = false
+        finished = true
+        inBreak = false
+        task?.cancel()
+        TrainingCue.stop()
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    func nudge(_ d: Double) { offset = min(60, max(-60, offset + d)) }
+
+    func reset() {
+        pause()
+        elapsed = 0
+        beat = 0
+        offset = 0
+        finished = false
+        inBreak = false
+        rebuild()
+    }
+}
+
+/// BPM에 따라 파랑 → 보라 → 따뜻한 빨강
+func pulseColor(_ bpm: Double) -> Color {
+    let p = min(1, max(0, (bpm - 55) / 80))
+    if p < 0.5 {
+        let t = p / 0.5
+        return Color(red: 0.25 + 0.35 * t, green: 0.45 - 0.25 * t, blue: 1.0 - 0.1 * t)
+    }
+    let t = (p - 0.5) / 0.5
+    return Color(red: 0.6 + 0.4 * t, green: 0.2 + 0.1 * t, blue: 0.9 - 0.65 * t)
+}
+
+/// 영상 위 4면 테두리 글로우 (가운데는 가리지 않음, 터치 통과)
+struct EdgePulseOverlayView: View {
+    @ObservedObject var engine: RhythmPacerEngine
+    @State private var glow = 0.0
+
+    var body: some View {
+        let c = pulseColor(engine.bpm)
+        RoundedRectangle(cornerRadius: 44, style: .continuous)
+            .strokeBorder(c.opacity(0.25 + 0.75 * glow), lineWidth: 6 + 4 * glow)
+            .shadow(color: c.opacity(0.8 * glow), radius: 14 * glow)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .opacity(engine.edgePulse && engine.running && !engine.inBreak ? 1 : 0)
+            .onChange(of: engine.beat) { _, _ in
+                glow = 1
+                withAnimation(.easeOut(duration: min(0.6, 45 / max(engine.bpm, 1)))) { glow = 0 }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// 영상 위에 겹쳐 쓰는 작은 컨트롤 (일시정지 / BPM ±10 / 프리셋)
+struct PacerMiniControls: View {
+    @ObservedObject var engine: RhythmPacerEngine
+
+    var body: some View {
+        GlassEffectContainer(spacing: 6) {
+            HStack(spacing: 6) {
+                Button { engine.toggle() } label: { Image(systemName: engine.running ? "pause.fill" : "play.fill").frame(width: 40, height: 40) }
+                    .glassEffect(.regular.interactive(), in: .circle)
+                Button { engine.nudge(-10) } label: { Text("−10").font(.caption.weight(.bold)).frame(width: 40, height: 40) }
+                    .glassEffect(.regular.interactive(), in: .circle)
+                Text(engine.inBreak ? "정지" : "\(Int(engine.bpm))")
+                    .font(.subheadline.monospacedDigit().weight(.semibold))
+                    .frame(minWidth: 44)
+                Button { engine.nudge(10) } label: { Text("+10").font(.caption.weight(.bold)).frame(width: 40, height: 40) }
+                    .glassEffect(.regular.interactive(), in: .circle)
+                Menu {
+                    Picker("프리셋", selection: $engine.preset) {
+                        ForEach(RhythmPreset.allCases) { Text($0.title).tag($0) }
+                    }
+                } label: { Image(systemName: "metronome").frame(width: 40, height: 40) }
+                    .glassEffect(.regular.interactive(), in: .circle)
+            }
+            .foregroundStyle(.white)
+        }
+    }
+}
+
+// MARK: - 독립 실행 화면
+
+struct RhythmPacerStandaloneView: View {
+    @StateObject private var engine: RhythmPacerEngine
+    @Environment(\.modelContext) private var ctx
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @Query private var custom: [RhythmPresetConfig]
+    @State private var ring = 1.0
+    /// 챌린지에서 시작했으면 목표 달성 시 기록
+    var onComplete: ((Bool) -> Void)?
+
+    init(preset: RhythmPreset = .gradualBuild, minutes: Int = 8, onComplete: ((Bool) -> Void)? = nil) {
+        _engine = StateObject(wrappedValue: RhythmPacerEngine(preset: preset, durationMin: minutes))
+        self.onComplete = onComplete
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            EdgePulseOverlayView(engine: engine)
+            VStack(spacing: 24) {
+                HStack {
+                    Button { close() } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
+                        .glassEffect(.regular.interactive(), in: .circle)
+                        .accessibilityLabel("닫기")
+                    Spacer()
+                    Menu {
+                        Picker("프리셋", selection: $engine.preset) {
+                            ForEach(RhythmPreset.allCases) { Text($0.title).tag($0) }
+                        }
+                        if !custom.isEmpty {
+                            Section("내 프리셋") {
+                                ForEach(custom) { c in Button(c.name) { apply(c) } }
+                            }
+                        }
+                        Divider()
+                        Button { saveCustom() } label: { Label("지금 설정을 내 프리셋으로", systemImage: "square.and.arrow.down") }
+                    } label: {
+                        Label(engine.preset.title, systemImage: "metronome").font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 14).frame(height: 44)
+                    }
+                    .glassEffect(.regular.interactive(), in: .capsule)
+                }
+                .foregroundStyle(.white)
+                Spacer()
+                ZStack {
+                    Circle().stroke(pulseColor(engine.bpm).opacity(0.35), lineWidth: 2).frame(width: 220, height: 220)
+                    Circle().fill(pulseColor(engine.bpm).opacity(engine.inBreak ? 0.15 : 0.3))
+                        .frame(width: 200, height: 200)
+                        .scaleEffect(engine.inBreak ? (engine.breathIn ? 1.0 : 0.6) : ring)
+                        .animation(engine.inBreak ? .easeInOut(duration: 4) : nil, value: engine.breathIn)
+                    VStack(spacing: 4) {
+                        Text(engine.inBreak ? (engine.breathIn ? "들숨" : "날숨") : "\(Int(engine.bpm.rounded()))")
+                            .font(.system(size: 52, weight: .bold, design: .rounded)).monospacedDigit()
+                        Text(engine.inBreak ? "완전 정지 · 골반 힘 빼기" : "BPM").font(.caption.weight(.medium)).opacity(0.7)
+                    }
+                    .foregroundStyle(.white)
+                }
+                Text(engine.finished ? "완주!" : "남은 시간 \(time(engine.remaining))")
+                    .font(.headline.monospacedDigit()).foregroundStyle(.white.opacity(0.8))
+                Text(engine.preset.detail).font(.footnote).foregroundStyle(.white.opacity(0.5)).multilineTextAlignment(.center)
+                Spacer()
+                HStack(spacing: 14) {
+                    toggle("테두리", "rectangle.dashed", $engine.edgePulse)
+                    toggle("진동", "iphone.radiowaves.left.and.right", $engine.haptic)
+                    toggle("이어폰", "airpodspro", $engine.audio)
+                }
+                GlassEffectContainer(spacing: 10) {
+                    HStack(spacing: 10) {
+                        Button { engine.nudge(-10) } label: { Text("−10").frame(width: 56, height: 52) }
+                            .glassEffect(.regular.interactive(), in: .capsule)
+                        Button { engine.toggle() } label: {
+                            Label(engine.running ? "일시정지" : (engine.finished ? "다시" : "시작"),
+                                  systemImage: engine.running ? "pause.fill" : "play.fill")
+                                .frame(maxWidth: .infinity, minHeight: 52)
+                        }
+                        .glassEffect(.regular.tint(pulseColor(engine.bpm).opacity(0.6)).interactive(), in: .capsule)
+                        Button { engine.nudge(10) } label: { Text("+10").frame(width: 56, height: 52) }
+                            .glassEffect(.regular.interactive(), in: .capsule)
+                    }
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.white)
+                }
+                if !engine.running && engine.elapsed == 0 {
+                    Stepper("길이 \(engine.durationMin)분", value: $engine.durationMin, in: 3...30)
+                        .foregroundStyle(.white).padding(.horizontal, 8)
+                }
+            }
+            .padding(20)
+            if phase != .active { PrivacyCover() }
+        }
+        .preferredColorScheme(.dark)
+        .onChange(of: engine.beat) { _, _ in
+            ring = 1.08
+            withAnimation(.easeOut(duration: 0.35)) { ring = 0.92 }
+        }
+        .onChange(of: engine.finished) { _, f in if f { onComplete?(true) } }
+        .onChange(of: phase) { _, p in if p != .active { engine.pause() } }
+        .onDisappear { engine.pause(); TrainingCue.stop() }
+    }
+
+    private func toggle(_ title: String, _ icon: String, _ on: Binding<Bool>) -> some View {
+        Button { on.wrappedValue.toggle() } label: {
+            Label(title, systemImage: icon).font(.caption.weight(.semibold))
+                .padding(.horizontal, 12).frame(height: 36)
+        }
+        .glassEffect(on.wrappedValue ? .regular.tint(.white.opacity(0.25)).interactive() : .regular.interactive(), in: .capsule)
+        .foregroundStyle(on.wrappedValue ? Color.white : Color.white.opacity(0.45))
+        .accessibilityValue(on.wrappedValue ? "켬" : "끔")
+    }
+
+    private func close() {
+        if !engine.finished && engine.elapsed > 30 { onComplete?(false) }
+        engine.pause()
+        dismiss()
+    }
+
+    private func apply(_ c: RhythmPresetConfig) {
+        engine.preset = RhythmPreset(rawValue: c.mode) ?? .gradualBuild
+        engine.durationMin = c.durationMin
+        engine.edgePulse = c.enableEdgePulse
+        engine.haptic = c.enableHaptic
+        engine.audio = c.enableAudio
+    }
+
+    private func saveCustom() {
+        let c = RhythmPresetConfig(name: "\(engine.preset.title) \(engine.durationMin)분", mode: engine.preset)
+        c.durationMin = engine.durationMin
+        c.enableEdgePulse = engine.edgePulse
+        c.enableHaptic = engine.haptic
+        c.enableAudio = engine.audio
+        ctx.insert(c)
+        try? ctx.save()
+    }
+
+    private func time(_ s: Double) -> String { String(format: "%d:%02d", Int(s) / 60, Int(s) % 60) }
+}

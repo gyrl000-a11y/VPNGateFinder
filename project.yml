@@ -6,8 +6,8 @@ options:
 settings:
   base:
     # 버전은 여기 한 곳에서만 올린다 (앱과 키보드 확장이 같은 값을 써야 함)
-    MARKETING_VERSION: "2.2"
-    CURRENT_PROJECT_VERSION: "13"
+    MARKETING_VERSION: "2.3"
+    CURRENT_PROJECT_VERSION: "14"
 targets:
   DropFill:
     type: application

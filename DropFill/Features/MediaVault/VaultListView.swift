@@ -26,6 +26,7 @@ struct VaultListView: View {
     @State private var renaming: VaultMediaItem?
     @State private var newName = ""
     @State private var deleting: VaultMediaItem?
+    @State private var showFeed = false
 
     struct PlayerTarget: Identifiable {
         let id = UUID()
@@ -80,6 +81,11 @@ struct VaultListView: View {
         .navigationTitle("보관함")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                Button { showFeed = true } label: { Image(systemName: "rectangle.stack") }
+                    .accessibilityLabel("세로 하이라이트 피드")
+                    .disabled(reelClips().isEmpty)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button { playReel() } label: { Image(systemName: "sparkles.tv") }
                     .accessibilityLabel("하이라이트 릴")
                     .disabled(reelClips().isEmpty)
@@ -98,6 +104,7 @@ struct VaultListView: View {
         .fullScreenCover(item: $playing) { t in
             ABLoopPlayerView(mode: t.mode, context: ctx)
         }
+        .fullScreenCover(isPresented: $showFeed) { HighlightShortsFeedView() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.movie, .video, .mpeg4Movie],
                       allowsMultipleSelection: true) { r in importFiles(r) }
         .sheet(item: $tagEditing) { i in TagEditSheet(item: i, known: allTags) }
@@ -171,23 +178,8 @@ struct VaultListView: View {
 
     /// 저장한 구간 + 히트맵 피크 구간을 모두 모아 릴로 재생
     private func reelClips() -> [PlayableClip] {
-        let byID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
-        var out = allClips.compactMap { c -> PlayableClip? in
-            guard let m = byID[c.mediaID] else { return nil }
-            return PlayableClip(id: c.id, mediaID: m.id, fileURL: m.fileURL, title: c.label.isEmpty ? m.title : c.label,
-                                start: c.startSec, end: c.endSec, rating: c.rating, lastPlayedAt: c.lastPlayedAt)
-        }
-        for h in heatmaps {
-            guard let m = byID[h.mediaID] else { continue }
-            for r in HeatmapMath.peakRanges(h.buckets, duration: m.durationSec) {
-                out.append(PlayableClip(id: UUID(), mediaID: m.id, fileURL: m.fileURL, title: m.title,
-                                        start: r.lowerBound, end: r.upperBound, rating: m.rating,
-                                        lastPlayedAt: m.lastPlayedAt, isAuto: true))
-            }
-        }
-        return out
+        HighlightSource.build(items: items, clips: allClips, heatmaps: heatmaps)
     }
-
     private func playReel() {
         let c = reelClips()
         guard !c.isEmpty else { return }

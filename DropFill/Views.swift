@@ -31,6 +31,7 @@ struct DropFillApp: App {
                         bgTask = .invalid
                     }
                     ClipModel.shared.captureOnActivate()
+                    Task { await GoogleDriveBackupService.shared.autoBackupIfDue(PrivateStore.container) }
                 }
             }
     }

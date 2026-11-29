@@ -29,6 +29,19 @@ struct PrivateHubView: View {
                         }
                     }
                     Section {
+                        NavigationLink { SoftLockGate { ChallengeCardView() } } label: {
+                            HubRow(icon: "dice", title: "오늘의 챌린지", subtitle: "큐레이션 믹스 · 리듬 완주 · 감각 리셋")
+                        }
+                        NavigationLink { PacerLauncher() } label: {
+                            HubRow(icon: "metronome", title: "리듬 페이스 메이커", subtitle: "점진 가속 · 파도 · 랜덤 · 임계점 브레이크")
+                        }
+                    }
+                    Section {
+                        NavigationLink { BackupView() } label: {
+                            HubRow(icon: "lock.doc", title: "백업", subtitle: "암호화 파일 · Google Drive 자동 백업")
+                        }
+                    }
+                    Section {
                     } footer: {
                         Text("개인 탭의 기록과 영상은 이 기기 안에만 저장되고 iCloud 백업에서도 빠져요. 앱을 나가면 다시 잠겨요.")
                     }
@@ -75,6 +88,44 @@ private struct VaultSummaryRow: View {
     var body: some View {
         HubRow(icon: "film.stack", title: "보관함",
                subtitle: items.isEmpty ? "저장한 영상 없음" : "영상 \(items.count)개 · 구간 \(clips.count)개")
+    }
+}
+
+/// 페이스 메이커는 전체 화면으로 띄움
+private struct PacerLauncher: View {
+    @State private var open = false
+    @State private var preset = RhythmPreset.gradualBuild
+    @State private var minutes = 8
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(RhythmPreset.allCases) { p in
+                    Button { preset = p } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(p.title).foregroundStyle(.primary)
+                                Text(p.detail).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if preset == p { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                        }
+                    }
+                }
+            }
+            Section {
+                Stepper("길이 \(minutes)분", value: $minutes, in: 3...30)
+            } footer: {
+                Text("비트마다 화면 테두리 빛, 진동, 이어폰 저음 톤이 같이 나와요. 보관함 피드·플레이어 위에 겹쳐 쓸 수도 있어요.")
+            }
+        }
+        .navigationTitle("페이스 메이커")
+        .safeAreaInset(edge: .bottom) {
+            Button { open = true } label: { Label("시작", systemImage: "play.fill").frame(maxWidth: .infinity) }
+                .buttonStyle(.glassProminent).controlSize(.large)
+                .padding(.horizontal, 16).padding(.bottom, 6)
+        }
+        .fullScreenCover(isPresented: $open) { RhythmPacerStandaloneView(preset: preset, minutes: minutes) }
     }
 }
 

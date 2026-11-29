@@ -41,7 +41,7 @@ final class VPNStatusMonitor: ObservableObject {
     }
 
     /// 단축어 이름만 적으면 단축어 실행 링크로 바꿔 줌
-    static func launchURL(from s: String) -> URL? {
+    nonisolated static func launchURL(from s: String) -> URL? {
         let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return nil }
         if t.contains("://") || t.hasSuffix(":") { return URL(string: t) }
