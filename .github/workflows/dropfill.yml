@@ -156,6 +156,7 @@ jobs:
 
       - name: Launch app and screenshot
         if: always()
+        continue-on-error: true   # 시뮬레이터가 굳어도 기기용 빌드·게시는 계속
         timeout-minutes: 6
         run: |
           xcrun simctl boot "$UDID" || true
@@ -258,6 +259,7 @@ jobs:
 
       - name: Shut down simulator (정리 단계가 멈추지 않게)
         if: always()
+        continue-on-error: true   # 시뮬레이터가 굳어도 기기용 빌드·게시는 계속
         timeout-minutes: 2
         run: |
           xcrun simctl shutdown all || true
@@ -265,6 +267,7 @@ jobs:
 
       - name: Save results to dropfill-test-results branch
         if: always()
+        continue-on-error: true   # 시뮬레이터가 굳어도 기기용 빌드·게시는 계속
         timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
