@@ -7,20 +7,20 @@ import XCTest
 /// loadHTMLString(baseURL:)로 출처(host)를 흉내 내서 주소/카드 허용 규칙까지 함께 검증.
 @MainActor
 final class DropFillTests: XCTestCase {
-    private var window: UIWindow?
-    /// 테스트마다 만든 웹뷰. 끝나면 빈 페이지로 바꿔 타이머·스크립트를 멈춘다
-    /// (안 그러면 앞 테스트 페이지가 계속 돌아 뒤 테스트일수록 느려짐)
-    private var models: [BrowserModel] = []
+    /// iOS 27 시뮬레이터에서 웹뷰(WebContent 프로세스)를 테스트마다 새로 만들고 버리면
+    /// 프로세스 정리가 몇 분씩 멈춘다. 사이트마다 웹뷰 하나·창 하나를 계속 다시 쓴다.
+    /// (설정은 페이지가 열릴 때마다 앱에 물어 가져오므로 다시 써도 됨)
+    private static var pool: [Site: BrowserModel] = [:]
+    private static var window: UIWindow?
+    private var used: Set<Site> = []
+    private var extras: [BrowserModel] = []
 
     override func tearDown() async throws {
-        for m in models {
-            m.webView.stopLoading()
-            m.webView.loadHTMLString("<html></html>", baseURL: nil)
-            m.webView.removeFromSuperview()
-        }
-        models.removeAll()
-        window?.isHidden = true
-        window = nil
+        // 페이지 타이머·스크립트를 멈춤 (웹뷰는 다음 테스트가 다시 씀)
+        for site in used { Self.pool[site]?.webView.loadHTMLString("<html></html>", baseURL: nil) }
+        for m in extras { m.webView.loadHTMLString("<html></html>", baseURL: nil) }
+        used.removeAll()
+        extras.removeAll()
         try await super.tearDown()
     }
 
@@ -43,21 +43,34 @@ final class DropFillTests: XCTestCase {
 
     private func makeModel(_ site: Site = .palace) -> BrowserModel {
         configure()
-        window?.isHidden = true
-        let m = BrowserModel(site: site, autoload: false)
-        models.append(m)
+        let m: BrowserModel
+        if let p = Self.pool[site], !used.contains(site) {
+            m = p
+            m.clearDiag()
+        } else if Self.pool[site] == nil {
+            m = BrowserModel(site: site, autoload: false)
+            Self.pool[site] = m
+        } else {
+            // 한 테스트에서 같은 사이트 웹뷰가 둘 필요할 때만 새로
+            m = BrowserModel(site: site, autoload: false)
+            extras.append(m)
+        }
+        used.insert(site)
         let vc = UIViewController()
         vc.view = m.container
         // iOS 27부터 장면(scene) 없이 만든 창은 화면에 배치되지 않아 웹뷰 크기가 0이 됨
         // → 캡차 크기·스크롤·보이는 칸 판정이 깨지므로 앱의 실제 장면에 붙인다
-        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        let w = scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: UIScreen.main.bounds)
-        w.frame = scene?.screen.bounds ?? UIScreen.main.bounds
-        w.windowLevel = .alert + 1
+        if Self.window == nil {
+            let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+            let w = scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: UIScreen.main.bounds)
+            w.frame = scene?.screen.bounds ?? UIScreen.main.bounds
+            w.windowLevel = .alert + 1
+            Self.window = w
+        }
+        let w = Self.window!
         w.rootViewController = vc
         w.makeKeyAndVisible()
         w.layoutIfNeeded()
-        window = w
         return m
     }
 
