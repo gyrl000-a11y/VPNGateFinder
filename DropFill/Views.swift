@@ -46,8 +46,9 @@ struct DropFillApp: App {
 
 struct ContentView: View {
     // @StateObject: 웹뷰가 든 모델을 화면이 다시 만들어져도 한 번만 생성 (@State는 매번 새로 만듦)
-    @StateObject private var supreme = BrowserModel(site: .supreme, autoload: !UITestMode.on)
-    @StateObject private var palace = BrowserModel(site: .palace, autoload: !UITestMode.on)
+    // 단위 테스트 호스트로 뜰 때도 실제 사이트를 열지 않음 (영상·WebGL이 테스트 WebKit을 막음)
+    @StateObject private var supreme = BrowserModel(site: .supreme, autoload: !UITestMode.underTests)
+    @StateObject private var palace = BrowserModel(site: .palace, autoload: !UITestMode.underTests)
     // 실행 인자 "-startTab palace" 로 시작 탭 지정 가능 (테스트용)
     @State private var tab = UserDefaults.standard.string(forKey: "startTab") ?? Site.supreme.rawValue
     @Environment(\.scenePhase) private var phase
