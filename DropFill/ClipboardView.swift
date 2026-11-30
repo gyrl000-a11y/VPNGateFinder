@@ -107,7 +107,20 @@ struct ClipboardView: View {
             } header: {
                 Text("키보드 설정 방법")
             }
+
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("iOS는 🌐 키를 누를 때마다 켜 둔 키보드를 차례로 돌아서, 이 키보드만 건너뛰게 할 수는 없어요. 대신:")
+                    Text("· 🌐 키를 길게 누르면 목록이 떠요. 한국어·English를 바로 고르면 클립보드 키보드를 거치지 않아요.")
+                    Text("· 키보드 순서를 한국어 → English → DropFill Clip으로 두면(설정 → 일반 → 키보드 → 키보드 → 편집) 한→영은 한 번에 넘어가요.")
+                    Text("· 지나가야 할 땐 클립보드 키보드의 🌐도 같은 왼쪽 아래 자리에 있어서 같은 곳을 두 번 빠르게 누르면 돼요.")
+                }
+                .font(.footnote)
+            } header: {
+                Text("한영 전환할 때 거슬리면")
+            }
         }
+        .oledBackground()
         .searchable(text: $query, prompt: "기록 검색")
         .navigationTitle("클립보드 기록")
         .toolbar {
