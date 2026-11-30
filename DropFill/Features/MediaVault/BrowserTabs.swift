@@ -19,7 +19,7 @@ final class BrowserHistory {
     private(set) var entries: [Entry] = []
     static let maxEntries = 3000
 
-    private static var fileURL: URL {
+    nonisolated private static var fileURL: URL {
         let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Browser", isDirectory: true)
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
