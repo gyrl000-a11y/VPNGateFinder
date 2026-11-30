@@ -21,6 +21,14 @@ jobs:
           npm i --no-save jsdom@24 >/dev/null
           node js/test.js .
           node js/gatetest.js .
+      - name: Lint (취소선 · APEX 무음·무진동)
+        run: |
+          # SwiftUI 문자열 리터럴 안에 ~ 가 두 번 있으면 마크다운 취소선이 됨 → Text(verbatim:) 또는 – 를 써야 함
+          bad=$(grep -rnE '(Text|Label|Button|Toggle|Section|navigationTitle|LabeledContent|Stepper)\("[^"]*~[^"]*~[^"]*"' --include=*.swift DropFill Shared DropFillKeyboard || true)
+          if [ -n "$bad" ]; then echo "$bad"; echo "::error::~ 두 개가 든 문구가 취소선으로 보여요"; exit 1; fi
+          # APEX CONTROL 안에서는 소리·진동 금지
+          bad=$(grep -rnE 'AVAudio|CoreHaptics|CHHaptic|UIImpactFeedbackGenerator|UINotificationFeedbackGenerator|UISelectionFeedbackGenerator|sensoryFeedback|AudioServicesPlay|SystemSoundID' DropFill/Features/ApexControl || true)
+          if [ -n "$bad" ]; then echo "$bad"; echo "::error::APEX CONTROL 안에 소리·진동 코드가 있어요"; exit 1; fi
 
   ios:
     # iOS 27 SDK (Liquid Glass 최신 모양)가 있는 Xcode 27 이미지
@@ -51,18 +59,6 @@ jobs:
             echo "$u -> rc=$rc $code" | tee -a out/sites.txt
             if [ $rc -eq 6 ]; then echo "::error::$u 주소를 찾을 수 없음 (DNS)"; exit 1; fi
           done
-
-      - name: SDK probe (camera APIs in Xcode 27 headers)
-        run: |
-          mkdir -p out
-          H="$(xcrun --sdk iphoneos --show-sdk-path)/System/Library/Frameworks/AVFoundation.framework/Headers"
-          {
-            echo "== aperture (AVCaptureDevice.h)"; grep -n -i "aperture" "$H/AVCaptureDevice.h" | head -80
-            echo "== ProRAW / photo dimensions (AVCapturePhotoOutput.h)"; grep -n -i "proraw\|maxPhotoDimensions\|gainmap\|constantColor" "$H/AVCapturePhotoOutput.h" | head -40
-            echo "== auto/current constants"; grep -n 'NS_SWIFT_NAME(AVCaptureDevice\.' "$H/AVCaptureDevice.h" | head -30
-            echo "== capture controls"; ls "$H" | grep -i "control"
-            echo "== rotation coordinator"; grep -rn -i "videoRotationAngleForHorizonLevelCapture" "$H" | head -5
-          } | tee out/sdk-camera.txt
 
       - name: Pick an iPhone simulator
         run: |

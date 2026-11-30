@@ -182,7 +182,6 @@ struct CycleDashboardView: View {
             ctx.insert(CycleRecord(startDate: start, endDate: end, note: note.isEmpty ? nil : note))
         }
         try? ctx.save()
-        GoogleDriveBackupService.shared.noteChange(PrivateStore.container)
     }
 
     private func reschedule() {

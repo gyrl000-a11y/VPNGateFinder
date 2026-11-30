@@ -207,7 +207,6 @@ struct ChallengeCardView: View {
         try? ctx.save()
         if done {
             reroll()
-            GoogleDriveBackupService.shared.noteChange(PrivateStore.container)
         }
     }
 }

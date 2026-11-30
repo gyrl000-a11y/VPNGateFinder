@@ -1,5 +1,6 @@
 import Network
 import Observation
+import SwiftData
 import SwiftUI
 import WebKit
 
@@ -43,7 +44,7 @@ enum AdBlockRuleLoader {
     }
 }
 
-/// 브라우저 프록시 설정 (iOS 17+ WKWebsiteDataStore.proxyConfigurations)
+/// 브라우저 프록시 설정 (WKWebsiteDataStore.proxyConfigurations)
 struct BrowserProxy: Codable, Equatable {
     enum Kind: String, Codable, CaseIterable { case off, socks5, http }
     var kind: Kind = .off
@@ -68,8 +69,23 @@ struct BrowserProxy: Codable, Equatable {
     }
 }
 
+/// 주소창 입력 → 이동할 주소 (주소 모양이면 바로 이동, 아니면 Google 검색)
+enum AddressInput {
+    static let home = URL(string: "https://www.google.com")!
+
+    static func resolve(_ raw: String) -> URL? {
+        let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return nil }
+        let looksLikeURL = t.lowercased().hasPrefix("http") || (t.contains(".") && !t.contains(" "))
+        if looksLikeURL, let u = SiteURL.normalize(t) { return u }
+        var c = URLComponents(string: "https://www.google.com/search")
+        c?.queryItems = [URLQueryItem(name: "q", value: t)]
+        return c?.url
+    }
+}
+
 /// 사파리·드랍필 브라우저와 완전히 분리된 비영구 브라우저 세션.
-/// 광고·팝업·외부 앱 강제 이동을 막고, 페이지의 영상 주소를 찾아 보관함에 저장할 수 있게 한다.
+/// 광고·팝업·외부 앱 강제 이동을 막고, 영상 주소를 4중으로 찾아 보관함에 저장한다.
 /// @Observable(화면 갱신) + ObservableObject(@StateObject로 웹뷰를 한 번만 만들기)
 @MainActor
 @Observable
@@ -83,10 +99,18 @@ final class StealthBrowserModel: NSObject, ObservableObject {
     var detected: [DetectedMedia] = []
     var blockedPopups = 0
     var toast: String?
+    /// 아래로 스크롤하면 주소창을 얇게
+    var compact = false
+    var adblockOn = false
 
     /// 세션을 지우면 새 웹뷰로 바뀌므로 추적함
     private(set) var webView: WKWebView
     @ObservationIgnored private var observers: [NSKeyValueObservation] = []
+    @ObservationIgnored private var lastOffset: CGFloat = 0
+    /// 영상 주소 → 찾은 프레임 (4단계 추출을 그 프레임 안에서 실행)
+    @ObservationIgnored private var frames: [String: WKFrameInfo] = [:]
+    /// 4단계 스트림 받는 중인 파일
+    @ObservationIgnored private var streams: [String: (handle: FileHandle, bytes: Int64, progress: (Int64) -> Void)] = [:]
     let site: BookmarkSite?
 
     init(site: BookmarkSite?) {
@@ -104,7 +128,8 @@ final class StealthBrowserModel: NSObject, ObservableObject {
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
         cfg.preferences.javaScriptCanOpenWindowsAutomatically = false
-        cfg.userContentController.addUserScript(WKUserScript(source: mediaProbeJS, injectionTime: .atDocumentStart,
+        // 감지 1: 모든 프레임(iframe 포함)에 문서 시작 때 후킹
+        cfg.userContentController.addUserScript(WKUserScript(source: MediaSniffer.script, injectionTime: .atDocumentStart,
                                                              forMainFrameOnly: false, in: .page))
         let wv = WKWebView(frame: .zero, configuration: cfg)
         wv.allowsBackForwardNavigationGestures = true
@@ -116,7 +141,11 @@ final class StealthBrowserModel: NSObject, ObservableObject {
     private func attach() {
         webView.navigationDelegate = self
         webView.uiDelegate = self
-        webView.configuration.userContentController.add(WeakHandler(self), contentWorld: .page, name: "dfMedia")
+        let ucc = webView.configuration.userContentController
+        ucc.add(WeakHandler(self), contentWorld: .page, name: MediaSniffer.handlerName)
+        for world in [WKContentWorld.defaultClient, .page] {
+            ucc.addScriptMessageHandler(WeakReplyHandler(self), contentWorld: world, name: "dfChunk")
+        }
         observers = [
             webView.observe(\.canGoBack) { [weak self] w, _ in Task { @MainActor in self?.canGoBack = w.canGoBack } },
             webView.observe(\.canGoForward) { [weak self] w, _ in Task { @MainActor in self?.canGoForward = w.canGoForward } },
@@ -124,21 +153,36 @@ final class StealthBrowserModel: NSObject, ObservableObject {
             webView.observe(\.estimatedProgress) { [weak self] w, _ in Task { @MainActor in self?.progress = w.estimatedProgress } },
             webView.observe(\.title) { [weak self] w, _ in Task { @MainActor in self?.title = w.title ?? "" } },
             webView.observe(\.url) { [weak self] w, _ in Task { @MainActor in self?.urlText = w.url?.absoluteString ?? "" } },
+            webView.scrollView.observe(\.contentOffset) { [weak self] sv, _ in
+                let y = sv.contentOffset.y
+                MainActor.assumeIsolated { self?.scrolled(to: y) }
+            },
         ]
         Task {
             if let rules = await AdBlockRuleLoader.load() {
                 webView.configuration.userContentController.add(rules)
+                adblockOn = true
             }
         }
     }
 
+    private func scrolled(to y: CGFloat) {
+        let dy = y - lastOffset
+        lastOffset = y
+        if y < 30 { if compact { compact = false }; return }
+        if dy > 8 && !compact { compact = true } else if dy < -14 && compact { compact = false }
+    }
+
+    var host: String { webView.url?.host ?? (urlText.isEmpty ? "" : URL(string: urlText)?.host ?? "") }
+
     func load(_ url: URL) {
         detected = []
+        frames = [:]
         webView.load(URLRequest(url: url))
     }
 
     func go(_ text: String) {
-        if let u = SiteURL.normalize(text) { load(u) }
+        if let u = AddressInput.resolve(text) { load(u) }
     }
 
     /// 세션 완전 소거: 쿠키·캐시·기록을 모두 버리고 새 세션으로
@@ -151,6 +195,7 @@ final class StealthBrowserModel: NSObject, ObservableObject {
         observers = []
         attach()
         detected = []
+        frames = [:]
         blockedPopups = 0
         title = ""
         urlText = ""
@@ -169,56 +214,106 @@ final class StealthBrowserModel: NSObject, ObservableObject {
         await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
     }
 
-    fileprivate func received(_ body: Any) {
-        guard let d = body as? [String: Any], let list = d["urls"] as? [String] else { return }
-        var seen = Set(detected.map(\.id))
-        for s in list {
-            guard let u = URL(string: s, relativeTo: webView.url)?.absoluteURL, !seen.contains(u.absoluteString) else { continue }
-            let lower = u.absoluteString.lowercased()
-            let kind: DetectedMedia.Kind
-            if u.scheme == "blob" { kind = .blob }
-            else if lower.contains(".m3u8") { kind = .hls }
-            else if lower.contains(".mp4") || lower.contains(".m4v") || lower.contains(".mov") || lower.contains(".webm") { kind = .mp4 }
-            else { kind = .mp4 }
-            detected.append(DetectedMedia(url: u, kind: kind, pageTitle: title))
-            seen.insert(u.absoluteString)
+    /// 지금 브라우저 세션과 똑같은 Referer·Origin·User-Agent
+    func sessionHeaders() async -> [String: String] {
+        var h: [String: String] = [:]
+        if let page = webView.url {
+            h["Referer"] = page.absoluteString
+            if let s = page.scheme, let host = page.host {
+                h["Origin"] = page.port.map { "\(s)://\(host):\($0)" } ?? "\(s)://\(host)"
+            }
+        }
+        if let ua = webView.customUserAgent, !ua.isEmpty {
+            h["User-Agent"] = ua
+        } else if let ua = try? await webView.evaluateJavaScript("navigator.userAgent") as? String {
+            h["User-Agent"] = ua
+        }
+        return h
+    }
+
+    func frame(for m: DetectedMedia) -> WKFrameInfo? { frames[m.id] }
+
+    /// 감지 3: 다운로드 버튼을 누르면 모든 프레임 + Shadow DOM을 다시 검색
+    func rescan() {
+        webView.evaluateJavaScript("window.__dfRescan && window.__dfRescan()", completionHandler: nil)
+    }
+
+    fileprivate func received(_ body: Any, frame: WKFrameInfo) {
+        guard let d = body as? [String: Any], let items = d["items"] as? [[String: Any]] else { return }
+        let pageTitle = (d["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? title
+        for it in items {
+            guard let s = it["u"] as? String, let u = URL(string: s) else { continue }
+            let mime = it["m"] as? String ?? ""
+            let w = it["w"] as? Int ?? 0, h = it["h"] as? Int ?? 0
+            let source: DetectedMedia.Source = (it["s"] as? String) == "dom" ? .dom : .script
+            add(DetectedMedia(url: u, kind: DetectedMedia.classify(u, mime: mime), pageTitle: pageTitle,
+                              source: source, mime: mime, width: w, height: h), frame: frame)
         }
     }
 
-    /// <video>·<source>·fetch/XHR에서 영상 주소를 찾아 앱에 알림
-    static let mediaProbeJS = """
-    (function(){
-      if (window.__dfMedia) return; window.__dfMedia = true;
-      var sent = {};
-      function post(list){
-        var out = [];
-        list.forEach(function(u){ if (u && !sent[u]) { sent[u] = 1; out.push(u); } });
-        if (out.length) try { window.webkit.messageHandlers.dfMedia.postMessage({urls: out}); } catch(e) {}
-      }
-      function isMedia(u){ return /\\.(m3u8|mp4|m4v|mov|webm)(\\?|#|$)/i.test(u); }
-      function scan(){
-        var list = [];
-        document.querySelectorAll('video, video source, source[type^="video"]').forEach(function(v){
-          [v.currentSrc, v.src, v.getAttribute && v.getAttribute('src')].forEach(function(s){ if (s) list.push(String(s)); });
-        });
-        post(list);
-      }
-      var of = window.fetch;
-      if (of) window.fetch = function(i, o){
-        try { var u = (typeof i === 'string') ? i : (i && i.url); if (u && isMedia(u)) post([new URL(u, location.href).href]); } catch(e) {}
-        return of.apply(this, arguments);
-      };
-      var oo = XMLHttpRequest.prototype.open;
-      XMLHttpRequest.prototype.open = function(m, u){
-        try { if (u && isMedia(String(u))) post([new URL(String(u), location.href).href]); } catch(e) {}
-        return oo.apply(this, arguments);
-      };
-      document.addEventListener('play', scan, true);
-      document.addEventListener('loadedmetadata', scan, true);
-      new MutationObserver(function(){ scan(); }).observe(document.documentElement, {childList: true, subtree: true});
-      setInterval(scan, 3000);
-    })();
-    """
+    private func add(_ m: DetectedMedia, frame: WKFrameInfo?) {
+        if let f = frame { frames[m.id] = f }
+        if let i = detected.firstIndex(where: { $0.id == m.id }) {
+            // 해상도를 나중에 알게 되면 갱신
+            if m.width > 0 && detected[i].width == 0 { detected[i].width = m.width; detected[i].height = m.height }
+            return
+        }
+        detected.append(m)
+    }
+
+    fileprivate func receivedChunk(_ body: Any) -> Bool {
+        guard let d = body as? [String: Any], let job = d["job"] as? String, let b64 = d["data"] as? String,
+              var s = streams[job], let data = Data(base64Encoded: b64) else { return false }
+        do { try s.handle.write(contentsOf: data) } catch { return false }
+        s.bytes += Int64(data.count)
+        streams[job] = s
+        s.progress(s.bytes)
+        return true
+    }
+}
+
+extension StealthBrowserModel: PageFetchBridge {
+    /// 브라우저 세션으로 읽기. 격리된 스크립트 영역에서 먼저, 안 되면 페이지 영역에서 (blob: 주소용)
+    private func call(_ body: String, args: [String: Any], frame: WKFrameInfo?) async throws -> [String: Any] {
+        var lastError: Error = DownloadError.empty
+        // 찾은 프레임 안에서 먼저, 그 프레임이 사라졌으면 메인 프레임에서
+        let frameOptions: [WKFrameInfo?] = frame == nil ? [nil] : [frame, nil]
+        for world in [WKContentWorld.defaultClient, .page] {
+            for f in frameOptions {
+                do {
+                    let r = try await webView.callAsyncJavaScript(body, arguments: args, in: f, contentWorld: world)
+                    if let d = r as? [String: Any] {
+                        if d["ok"] as? Bool == true { return d }
+                        lastError = DownloadError.http(d["status"] as? Int ?? 0)
+                    }
+                } catch {
+                    lastError = DownloadError.other(error.localizedDescription)
+                }
+            }
+        }
+        throw lastError
+    }
+
+    func pageFetchSmall(_ url: URL, range: String?, frame: WKFrameInfo?) async throws -> Data {
+        let d = try await call(MediaSniffer.fetchSmallFunction,
+                               args: ["url": url.absoluteString, "range": range ?? ""], frame: frame)
+        guard let b64 = d["data"] as? String, let data = Data(base64Encoded: b64) else { throw DownloadError.empty }
+        return data
+    }
+
+    func pageStream(_ url: URL, frame: WKFrameInfo?, to file: URL, progress: @escaping (Int64) -> Void) async throws -> Int64 {
+        try? FileManager.default.removeItem(at: file)
+        FileManager.default.createFile(atPath: file.path, contents: nil)
+        let handle = try FileHandle(forWritingTo: file)
+        let job = UUID().uuidString
+        streams[job] = (handle, 0, progress)
+        defer {
+            try? handle.close()
+            streams[job] = nil
+        }
+        _ = try await call(MediaSniffer.streamFunction, args: ["url": url.absoluteString, "job": job], frame: frame)
+        return streams[job]?.bytes ?? 0
+    }
 }
 
 /// 스크립트 메시지 핸들러가 모델을 붙잡아 두지 않게
@@ -227,7 +322,22 @@ private final class WeakHandler: NSObject, WKScriptMessageHandler {
     init(_ t: StealthBrowserModel) { target = t }
     func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
         let body = message.body
-        Task { @MainActor in self.target?.received(body) }
+        let frame = message.frameInfo
+        MainActor.assumeIsolated { target?.received(body, frame: frame) }
+    }
+}
+
+/// 4단계 조각 받기: 받았다고 답해야 JS가 다음 2MB를 보냄 (메모리가 쌓이지 않게)
+private final class WeakReplyHandler: NSObject, WKScriptMessageHandlerWithReply {
+    weak var target: StealthBrowserModel?
+    init(_ t: StealthBrowserModel) { target = t }
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        let body = message.body
+        MainActor.assumeIsolated {
+            let ok = target?.receivedChunk(body) ?? false
+            replyHandler(ok, ok ? nil : "write failed")
+        }
     }
 }
 
@@ -239,6 +349,17 @@ extension StealthBrowserModel: WKNavigationDelegate, WKUIDelegate {
         blockedPopups += 1
         flash("다른 앱으로 이동을 막았어요")
         return .cancel
+    }
+
+    /// 감지 2: 응답 Content-Type이 영상·HLS면 후보에 추가
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        let mime = response.response.mimeType?.lowercased() ?? ""
+        if let u = response.response.url, mime.hasPrefix("video/") || mime.contains("mpegurl") {
+            add(DetectedMedia(url: u, kind: DetectedMedia.classify(u, mime: mime), pageTitle: title,
+                              source: .response, mime: mime), frame: nil)
+            flash("영상을 찾았어요")
+        }
+        return .allow
     }
 
     /// 새 창(window.open, target=_blank): 사용자가 누른 링크만 같은 화면에서 열고 나머지는 차단
@@ -255,23 +376,40 @@ extension StealthBrowserModel: WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         detected = []
+        frames = [:]
     }
 }
 
-/// 비영구 브라우저 화면
+// MARK: - 화면
+
+/// 비영구 브라우저: 기본 Google, 사파리처럼 아래 주소창 + 즐겨찾기 빠른 그리드 + VPN 배지
 struct StealthBrowserView: View {
     @StateObject private var m: StealthBrowserModel
+    @Environment(\.modelContext) private var ctx
+    @Query(sort: [SortDescriptor(\BookmarkSite.sortOrder), SortDescriptor(\BookmarkSite.title)]) private var sites: [BookmarkSite]
     private let vpn = VPNStatusMonitor.shared
     @Environment(\.scenePhase) private var phase
     @State private var held: URL?
-    @State private var showMedia = false
-    @State private var editingAddress = false
+    @State private var sheet: Sheet?
     @State private var address = ""
+    @FocusState private var editing: Bool
     private let start: URL?
 
-    init(site: BookmarkSite?, url: URL?) {
+    enum Sheet: String, Identifiable { case media, favorites, vpn; var id: String { rawValue } }
+
+    init(site: BookmarkSite? = nil, url: URL? = nil) {
         _m = StateObject(wrappedValue: StealthBrowserModel(site: site))
         start = url
+    }
+
+    private var currentBookmark: BookmarkSite? {
+        guard let u = m.webView.url else { return nil }
+        return sites.first { $0.url.map { Self.sameSite($0, u) } ?? false }
+    }
+
+    static func sameSite(_ a: URL, _ b: URL) -> Bool {
+        a.host?.lowercased().replacingOccurrences(of: "www.", with: "") == b.host?.lowercased().replacingOccurrences(of: "www.", with: "")
+            && a.path.trimmingCharacters(in: CharacterSet(charactersIn: "/")) == b.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     }
 
     var body: some View {
@@ -279,7 +417,7 @@ struct StealthBrowserView: View {
             .id(ObjectIdentifier(m.webView))
             .overlay(alignment: .top) {
                 if m.isLoading {
-                    ProgressView(value: m.progress).progressViewStyle(.linear).tint(.accentColor)
+                    ProgressView(value: m.progress).progressViewStyle(.linear).tint(AppTheme.neonGreen)
                 }
             }
             .overlay {
@@ -287,33 +425,36 @@ struct StealthBrowserView: View {
             }
             .overlay(alignment: .top) {
                 if let t = m.toast {
-                    Text(t).font(.footnote.weight(.semibold))
+                    Text(verbatim: t).font(.footnote.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
                         .padding(.horizontal, 16).padding(.vertical, 9)
-                        .glassEffect(.regular, in: .capsule)
+                        .background(AppTheme.bgElevated2, in: .capsule)
                         .padding(.top, 10)
                         .transition(.opacity)
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { toolbar }
-            .navigationTitle(m.title.isEmpty ? (m.site?.title ?? "브라우저") : m.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(role: .destructive) { m.burn(); if let s = start { m.load(s) } } label: {
-                        Image(systemName: "flame")
-                    }
-                    .accessibilityLabel("세션 완전 소거")
-                }
+            .overlay(alignment: .bottom) {
+                if editing { quickAccess.transition(.move(edge: .bottom).combined(with: .opacity)) }
             }
-            .sheet(isPresented: $showMedia) { MediaSaveSheet(model: m) }
-            .alert("주소 열기", isPresented: $editingAddress) {
-                TextField("example.com", text: $address)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-                Button("취소", role: .cancel) {}
-                Button("열기") { m.go(address) }
+            .safeAreaInset(edge: .bottom, spacing: 0) { addressBar }
+            .background(AppTheme.bgBase)
+            .toolbar(.hidden, for: .tabBar)
+            .navigationTitle(m.title.isEmpty ? (m.site?.title ?? "스텔스 브라우저") : m.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .sheet(item: $sheet) { s in
+                switch s {
+                case .media: MediaSaveSheet(model: m)
+                case .favorites: FavoritesSheet(current: m.webView.url, title: m.title) { u in sheet = nil; m.load(u) }
+                case .vpn: VPNServerPickerSheet(onProxyChange: {
+                    let u = m.webView.url
+                    m.burn()
+                    m.load(u ?? AddressInput.home)
+                })
+                }
             }
             .animation(.snappy, value: m.detected.count)
             .animation(.snappy, value: m.toast)
+            .animation(.snappy(duration: 0.22), value: m.compact)
+            .animation(.snappy(duration: 0.22), value: editing)
             .onAppear { open() }
             .onChange(of: phase) { _, p in
                 // VPN 앱을 켜고 돌아왔을 때 연결됐으면 미뤄 둔 사이트를 자동으로 연다
@@ -325,127 +466,351 @@ struct StealthBrowserView: View {
     }
 
     private func open() {
-        guard let s = start, m.urlText.isEmpty else { return }
+        guard m.urlText.isEmpty else { return }
+        let s = start ?? AddressInput.home
         m.site?.lastVisitedAt = Date()
         if m.site?.requiresVPN == true && !vpn.isOn { held = s } else { m.load(s) }
     }
 
-    private func vpnGate(_ url: URL) -> some View {
-        VStack(spacing: 16) {
-            Image(systemName: "network.slash").font(.system(size: 34)).foregroundStyle(.secondary)
-            Text("우회 미연결 상태").font(.title3.weight(.semibold))
-            Text("이 사이트는 VPN을 켠 뒤 열도록 설정돼 있어요. VPN을 켜고 돌아오면 자동으로 열려요.")
-                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            GlassEffectContainer(spacing: 10) {
-                VStack(spacing: 10) {
-                    Button {
-                        vpn.launchVPN()
-                    } label: {
-                        Label("무료 VPN 켜기", systemImage: "lock.shield").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .disabled(VPNStatusMonitor.launchURL(from: vpn.launchURLString) == nil)
-                    Button { held = nil; m.load(url) } label: {
-                        Text("그냥 열기").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.glass)
-                }
-                .controlSize(.large)
-            }
-            if VPNStatusMonitor.launchURL(from: vpn.launchURLString) == nil {
-                Text("개인 탭 → 사이트 → 설정에서 VPN 켜기 단축어나 앱 주소를 정하면 버튼이 켜져요.")
-                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            }
-        }
-        .padding(28)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemBackground))
-    }
+    // MARK: 아래 주소창
 
-    private var toolbar: some View {
-        GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 8) {
+    private var addressBar: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: m.webView.url?.scheme == "https" ? "lock.fill" : "globe")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(AppTheme.neonAmber)
+                TextField("검색 또는 주소 입력", text: $address)
+                    .focused($editing)
+                    .keyboardType(.webSearch)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .font(.system(size: 16, weight: .medium))
+                    .onSubmit { m.go(address); editing = false }
+                    .onChange(of: editing) { _, on in address = on ? m.urlText : "" }
+                    .overlay(alignment: .leading) {
+                        if !editing {
+                            Text(verbatim: m.host.isEmpty ? "검색 또는 주소 입력" : m.host.replacingOccurrences(of: "www.", with: ""))
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(m.host.isEmpty ? AppTheme.textTertiary : AppTheme.textPrimary)
+                                .lineLimit(1)
+                                .allowsHitTesting(false)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(AppTheme.bgElevated2)
+                        }
+                    }
+                if editing {
+                    Button("취소") { editing = false }.foregroundStyle(AppTheme.textSecondary)
+                } else {
+                    if m.adblockOn && !m.compact {
+                        Text(verbatim: "광고차단").font(.system(size: 12, weight: .bold)).foregroundStyle(AppTheme.neonGreen)
+                    }
+                    Button { toggleFavorite() } label: {
+                        Image(systemName: currentBookmark?.isFavorite == true ? "star.fill" : "star")
+                            .foregroundStyle(AppTheme.neonAmber)
+                    }
+                    .accessibilityLabel(currentBookmark?.isFavorite == true ? "즐겨찾기 해제" : "즐겨찾기 추가")
+                    Button { if m.isLoading { m.webView.stopLoading() } else { m.webView.reload() } } label: {
+                        Image(systemName: m.isLoading ? "xmark" : "arrow.clockwise").foregroundStyle(AppTheme.textSecondary)
+                    }
+                    .accessibilityLabel("새로고침")
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(height: m.compact && !editing ? 38 : 48)
+            .background(AppTheme.bgElevated2, in: .rect(cornerRadius: 14))
+            .onTapGesture { if m.compact { m.compact = false } }
+
+            if !m.compact && !editing {
                 HStack(spacing: 0) {
-                    navButton("chevron.left", "뒤로", enabled: m.canGoBack) { m.webView.goBack() }
-                    navButton("chevron.right", "앞으로", enabled: m.canGoForward) { m.webView.goForward() }
-                    navButton(m.isLoading ? "xmark" : "arrow.clockwise", "새로고침") {
-                        if m.isLoading { m.webView.stopLoading() } else { m.webView.reload() }
+                    barButton("chevron.left", "뒤로", enabled: m.canGoBack) { m.webView.goBack() }
+                    barButton("chevron.right", "앞으로", enabled: m.canGoForward) { m.webView.goForward() }
+                    barButton("star", "즐겨찾기", color: AppTheme.neonAmber) { sheet = .favorites }
+                    barButton(vpn.isOn ? "checkmark.shield.fill" : "shield", "VPN 목록",
+                              color: vpn.isOn ? AppTheme.neonGreen : AppTheme.textSecondary) { sheet = .vpn }
+                    if !m.detected.isEmpty {
+                        barButton("arrow.down.circle.fill", "영상 저장 \(m.detected.count)개", color: AppTheme.neonViolet) {
+                            m.rescan()
+                            sheet = .media
+                        }
                     }
-                    navButton("character.cursor.ibeam", "주소 입력") { address = m.urlText; editingAddress = true }
-                }
-                .padding(.horizontal, 4)
-                .frame(height: 48)
-                .glassEffect(.regular.interactive(), in: .capsule)
-
-                if !m.detected.isEmpty {
-                    Button { showMedia = true } label: {
-                        Label("로컬 저장", systemImage: "arrow.down.circle.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 14)
-                            .frame(height: 48)
+                    barButton("flame.fill", "기록 소거", color: AppTheme.neonCrimson) {
+                        m.burn()
+                        m.load(start ?? AddressInput.home)
                     }
-                    .glassEffect(.regular.tint(.accentColor).interactive(), in: .capsule)
-                    .foregroundStyle(.white)
-                    .transition(.scale.combined(with: .opacity))
                 }
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .padding(12)
+        .background(AppTheme.bgElevated, in: .rect(cornerRadius: 22))
+        .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(AppTheme.borderHairline, lineWidth: 1) }
+        .padding(.horizontal, 10)
+        .padding(.bottom, 4)
     }
 
-    private func navButton(_ icon: String, _ label: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
+    private func barButton(_ icon: String, _ label: String, enabled: Bool = true, color: Color = AppTheme.textPrimary,
+                           action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 17, weight: .medium))
-                .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+            Image(systemName: icon).font(.system(size: 18, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: 36).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(enabled ? Color.primary : Color.secondary.opacity(0.5))
+        .foregroundStyle(enabled ? color : AppTheme.textTertiary.opacity(0.5))
         .disabled(!enabled)
         .accessibilityLabel(label)
     }
+
+    /// 주소창을 누르면 키보드 위에 뜨는 즐겨찾기 빠른 그리드 (1탭 접속)
+    private var quickAccess: some View {
+        let favs = [("Google", AddressInput.home)] + sites.sorted { ($0.isFavorite ? 0 : 1, $0.sortOrder) < ($1.isFavorite ? 0 : 1, $1.sortOrder) }
+            .prefix(11).compactMap { s in s.url.map { (s.title.isEmpty ? ($0.host ?? "사이트") : s.title, $0) } }
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(verbatim: "빠른 즐겨찾기 (1탭 접속)").font(.system(size: 14, weight: .bold)).foregroundStyle(AppTheme.textSecondary)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                ForEach(Array(favs.enumerated()), id: \.offset) { _, f in
+                    Button {
+                        editing = false
+                        m.load(f.1)
+                    } label: {
+                        VStack(spacing: 6) {
+                            Text(verbatim: String(f.0.prefix(1)).uppercased())
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundStyle(AppTheme.neonAmber)
+                                .frame(width: 44, height: 44)
+                                .background(AppTheme.bgElevated2, in: .rect(cornerRadius: 12))
+                            Text(verbatim: f.0).font(.system(size: 11, weight: .medium)).foregroundStyle(AppTheme.textPrimary)
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(14)
+        .background(AppTheme.bgElevated, in: .rect(cornerRadius: 20))
+        .padding(.horizontal, 10)
+        .padding(.bottom, 8)
+    }
+
+    private func toggleFavorite() {
+        guard let u = m.webView.url else { return }
+        if let b = currentBookmark {
+            b.isFavorite.toggle()
+            m.flash(b.isFavorite ? "즐겨찾기에 추가했어요" : "즐겨찾기에서 뺐어요")
+        } else {
+            let b = BookmarkSite(title: m.title.isEmpty ? (u.host ?? "사이트") : m.title, urlString: u.absoluteString)
+            b.isFavorite = true
+            b.sortOrder = (sites.map(\.sortOrder).max() ?? 0) + 1
+            ctx.insert(b)
+            m.flash("즐겨찾기에 추가했어요")
+        }
+        try? ctx.save()
+    }
+
+    private func vpnGate(_ url: URL) -> some View {
+        VStack(spacing: 16) {
+            Image(systemName: "network.slash").font(.system(size: 34)).foregroundStyle(AppTheme.textSecondary)
+            Text(verbatim: "VPN이 꺼져 있어요").font(.system(size: 20, weight: .bold)).foregroundStyle(AppTheme.textPrimary)
+            MicroCaption("이 사이트는 VPN을 켠 뒤 열도록 설정돼 있어요. VPN을 켜고 돌아오면 자동으로 열려요.")
+                .multilineTextAlignment(.center)
+            PrimaryActionButton(title: "VPN 서버 고르기", icon: "shield") { sheet = .vpn }
+            PrimaryActionButton(title: "그냥 열기", color: AppTheme.textPrimary, filled: false) { held = nil; m.load(url) }
+        }
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(AppTheme.bgBase)
+    }
 }
 
-/// 찾은 영상 목록 → 보관함에 저장
-private struct MediaSaveSheet: View {
-    let model: StealthBrowserModel
-    private let downloader = VaultDownloader.shared
+/// 즐겨찾기: 카테고리 필터 · 드래그 순서 변경 · 탭하면 지금 브라우저에서 열기
+private struct FavoritesSheet: View {
+    let current: URL?
+    let title: String
+    let open: (URL) -> Void
+    @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var dismiss
+    @Query(sort: [SortDescriptor(\BookmarkSite.sortOrder), SortDescriptor(\BookmarkSite.title)]) private var sites: [BookmarkSite]
+    @State private var category = "전체"
+
+    private var categories: [String] {
+        ["전체", "즐겨찾기"] + Array(Set(sites.map { $0.category }.filter { !$0.isEmpty })).sorted()
+    }
+
+    private var shown: [BookmarkSite] {
+        switch category {
+        case "전체": return sites
+        case "즐겨찾기": return sites.filter(\.isFavorite)
+        default: return sites.filter { $0.category == category }
+        }
+    }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    ForEach(model.detected) { d in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(d.url.lastPathComponent.isEmpty ? d.url.host ?? "영상" : d.url.lastPathComponent)
-                                    .lineLimit(1)
-                                Text(d.kind == .hls ? "HLS 스트림" : d.kind == .blob ? "스트리밍(MSE) · 저장 불가" : "MP4 파일")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button("저장") {
-                                Task {
-                                    let c = await model.cookies()
-                                    downloader.download(d, cookies: c, userAgent: model.webView.customUserAgent,
-                                                        referer: model.webView.url)
-                                    model.flash("보관함에 저장 중")
-                                    dismiss()
+                    ChipPicker(options: categories, selection: $category, title: { $0 }, color: AppTheme.neonAmber)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                }
+                Section {
+                    ForEach(shown) { s in
+                        Button { if let u = s.url { open(u) } } label: {
+                            HStack(spacing: 12) {
+                                Text(verbatim: String(s.title.prefix(1)).uppercased())
+                                    .font(.headline).foregroundStyle(AppTheme.neonAmber)
+                                    .frame(width: 34, height: 34)
+                                    .background(AppTheme.bgElevated2, in: .rect(cornerRadius: 9))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(verbatim: s.title.isEmpty ? s.urlString : s.title)
+                                        .foregroundStyle(AppTheme.textPrimary).lineLimit(1)
+                                    Text(verbatim: s.url?.host ?? s.urlString).font(.caption)
+                                        .foregroundStyle(AppTheme.textSecondary).lineLimit(1)
                                 }
+                                Spacer()
+                                if s.isFavorite { Image(systemName: "star.fill").foregroundStyle(AppTheme.neonAmber) }
                             }
-                            .buttonStyle(.bordered)
-                            .disabled(!d.canSave)
+                        }
+                        .listRowBackground(AppTheme.bgElevated)
+                        .swipeActions(edge: .trailing) {
+                            Button(role: .destructive) { ctx.delete(s); try? ctx.save() } label: { Label("삭제", systemImage: "trash") }
+                        }
+                        .swipeActions(edge: .leading) {
+                            Button { s.isFavorite.toggle(); try? ctx.save() } label: {
+                                Label(s.isFavorite ? "해제" : "즐겨찾기", systemImage: s.isFavorite ? "star.slash" : "star")
+                            }
+                            .tint(AppTheme.neonAmber)
                         }
                     }
+                    .onMove { from, to in
+                        var arr = shown
+                        arr.move(fromOffsets: from, toOffset: to)
+                        for (i, s) in arr.enumerated() { s.sortOrder = i }
+                        try? ctx.save()
+                    }
                 } footer: {
-                    Text("저장한 영상은 앱 안 보관함에만 들어가요(사진첩·iCloud 백업 제외). 저작권이 있는 영상은 본인이 저장할 권한이 있는 것만 저장하세요. DRM이 걸린 영상은 저장되지 않아요.")
+                    MicroCaption(sites.isEmpty
+                                 ? "아직 없어요. 주소창 옆 ★로 지금 페이지를 추가해요."
+                                 : "길게 눌러 끌면 순서가 바뀌어요. 왼쪽으로 밀면 삭제, 오른쪽으로 밀면 즐겨찾기.")
                 }
+            }
+            .oledBackground()
+            .navigationTitle("즐겨찾기")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink { SiteDirectoryView() } label: { Text(verbatim: "관리") }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationBackground(AppTheme.bgBase)
+    }
+}
+
+/// 감지된 영상 후보 → 형식·예상 용량·해상도를 보고 골라 저장
+private struct MediaSaveSheet: View {
+    let model: StealthBrowserModel
+    private let downloader = RobustMediaDownloader.shared
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            OLEDScroll {
+                MicroCaption("광고 영상과 본편이 섞여 있을 수 있어요. 용량·길이가 큰 쪽이 보통 본편이에요.")
+                ForEach(model.detected) { d in
+                    MediaCandidateCard(media: d) { variant in
+                        Task {
+                            let c = await model.cookies()
+                            let h = await model.sessionHeaders()
+                            downloader.download(d, variant: variant, cookies: c, headers: h, bridge: model, frame: model.frame(for: d))
+                            model.flash("보관함에 저장 중")
+                            dismiss()
+                        }
+                    }
+                }
+                if model.detected.isEmpty {
+                    MicroCaption("아직 찾은 영상이 없어요. 영상을 한 번 재생한 뒤 다시 열어 보세요.")
+                }
+                MicroCaption("저장한 영상은 앱 안 보관함에만 들어가요(사진첩·iCloud 백업 제외). 본인이 저장할 권한이 있는 영상만 저장하세요. DRM(FairPlay 등)이 걸린 영상은 저장되지 않아요.",
+                             color: AppTheme.textTertiary)
             }
             .navigationTitle("페이지의 영상")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+        .presentationBackground(AppTheme.bgBase)
+    }
+}
+
+/// 후보 하나: 열면 용량(HEAD)이나 HLS 화질 목록을 읽어 보여 줌
+private struct MediaCandidateCard: View {
+    let media: DetectedMedia
+    let save: (HLSPlaylist.Variant?) -> Void
+    @State private var info: String?
+    @State private var variants: [HLSPlaylist.Variant] = []
+    @State private var picked: HLSPlaylist.Variant?
+
+    var body: some View {
+        BentoCard(accent: media.kind == .hls ? AppTheme.neonViolet : nil) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: media.url.lastPathComponent.isEmpty ? (media.url.host ?? "영상") : media.url.lastPathComponent)
+                        .font(AppTheme.label).foregroundStyle(AppTheme.textPrimary).lineLimit(1)
+                    HStack(spacing: 6) {
+                        StatusPill(text: media.formatLabel, color: media.kind == .hls ? AppTheme.neonViolet : AppTheme.neonCyan)
+                        if let r = media.resolutionLabel { StatusPill(text: r, color: AppTheme.textSecondary) }
+                    }
+                    MicroCaption(info ?? "용량 확인 중…")
+                }
+                Spacer()
+                Button { save(picked) } label: {
+                    Text(verbatim: "저장").font(.system(size: 15, weight: .bold)).foregroundStyle(.black)
+                        .padding(.horizontal, 16).padding(.vertical, 9)
+                        .background(AppTheme.neonGreen, in: .capsule)
+                }
+                .buttonStyle(.plain)
+            }
+            if variants.count > 1 {
+                ChipPicker(options: variants, selection: Binding(get: { picked ?? variants[0] }, set: { picked = $0 }),
+                           title: { v in v.resolution.map { "\($0.split(separator: "x").last ?? "")p" } ?? "\(v.bandwidth / 1000)k" })
+            }
+        }
+        .task { await probe() }
+    }
+
+    private func probe() async {
+        switch media.kind {
+        case .blob:
+            info = "브라우저 내부 데이터 · 4단계로 바로 추출"
+        case .file:
+            var r = URLRequest(url: media.url, timeoutInterval: 8)
+            r.httpMethod = "HEAD"
+            if let res = try? await URLSession.shared.data(for: r), let h = res.1 as? HTTPURLResponse,
+               h.expectedContentLength > 0 {
+                info = "예상 용량 " + ByteCountFormatter.string(fromByteCount: h.expectedContentLength, countStyle: .file)
+            } else {
+                info = "용량 알 수 없음 (받으면서 확인)"
+            }
+        case .hls:
+            guard let res = try? await URLSession.shared.data(from: media.url),
+                  let text = String(data: res.0, encoding: .utf8), text.contains("#EXTM3U") else {
+                info = "재생목록을 바로 못 읽음 · 브라우저 세션으로 다시 시도해요"
+                return
+            }
+            let pl = HLSPlaylist.parse(text, base: media.url)
+            if pl.isMaster {
+                variants = pl.sortedVariants
+                picked = variants.first
+                info = "화질 \(variants.count)가지 · 가장 높은 화질이 기본"
+            } else {
+                let min = Int(pl.totalDuration / 60), sec = Int(pl.totalDuration) % 60
+                info = "길이 \(min)분 \(sec)초 · 조각 \(pl.segments.count)개" + (pl.usesDRM ? " · DRM 보호" : "")
+            }
+        }
     }
 }

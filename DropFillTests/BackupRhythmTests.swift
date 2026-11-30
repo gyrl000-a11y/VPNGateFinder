@@ -61,13 +61,6 @@ final class BackupRhythmTests: XCTestCase {
         XCTAssertThrowsError(try VaultBackupManager.restore(file, password: "nope", mode: .merge, context: dst))
     }
 
-    func testPKCE() {
-        let (v, c) = GoogleDriveBackupService.pkcePair()
-        XCTAssertGreaterThanOrEqual(v.count, 43)
-        XCTAssertEqual(c.count, 43, "SHA256 32바이트 → base64url 43자")
-        XCTAssertFalse(c.contains("=") || c.contains("+") || c.contains("/"))
-    }
-
     // MARK: 리듬 커브
 
     func testRhythmCurves() {

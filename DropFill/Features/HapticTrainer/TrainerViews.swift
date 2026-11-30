@@ -23,65 +23,58 @@ struct TrainerDashboardView: View {
     var body: some View {
         let week = settings?.week ?? 1
         let plan = PFMTProgram.plan(week: week)
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("\(week)주차").font(.system(size: 34, weight: .bold, design: .rounded))
-                        Text(PFMTProgram.stageName(week: week)).font(.headline).foregroundStyle(.secondary)
-                        Spacer()
-                        Text("오늘 \(todayKegel)/3").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-                    }
-                    let l = PFMTProgram.level(week: week)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("지근 \(Int(l.slowContract))초 조이기 / \(Int(l.slowRest))초 풀기 × \(l.slowReps)")
-                        Text("속근 1초 조이기 / \(Int(l.fastRest))초 풀기 × \(l.fastReps)")
-                        Text("역케겔 들숨 \(Int(l.inhale))초\(l.hold > 0 ? " + \(Int(l.hold))초 유지" : "") / 날숨 \(Int(l.exhale))초 × \(l.reverseReps)")
-                    }
-                    .font(.subheadline).foregroundStyle(.secondary)
-                    Text("약 \(Int(PFMTProgram.totalSeconds(plan) / 60) + 1)분 · 화면을 보지 않고 진동만 따라 하면 돼요")
-                        .font(.caption).foregroundStyle(.tertiary)
+        let l = PFMTProgram.level(week: week)
+        OLEDScroll {
+            TrainerGuideCard()
+
+            BentoCard(accent: AppTheme.neonCyan) {
+                SectionHeaderRow(title: "케겔 + 역케겔 루틴", term: "케겔") {
+                    StatusPill(text: "오늘 \(todayKegel)/3", color: AppTheme.neonCyan)
                 }
-                .padding(.vertical, 4)
-            } header: {
-                Text("케겔 + 역케겔 루틴")
-            } footer: {
-                Text("수축만 반복하면 골반저근이 오히려 굳을 수 있어서, 마지막 역케겔(힘 빼기) 쿨다운은 건너뛸 수 없어요.")
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(verbatim: "\(week)주차").font(AppTheme.metric).foregroundStyle(AppTheme.neonCyan)
+                    Text(verbatim: PFMTProgram.stageName(week: week)).font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
+                ValueRow(title: "지근 (천천히 조이기)", value: "\(Int(l.slowContract))초 / \(Int(l.slowRest))초 × \(l.slowReps)",
+                         caption: "오래 버티는 힘. 조이고 같은 시간만큼 완전히 풀어요.")
+                Hairline()
+                ValueRow(title: "속근 (빠르게 조이기)", value: "1초 / \(Int(l.fastRest))초 × \(l.fastReps)",
+                         caption: "순간 조절력. 짧게 꽉 조였다 바로 풀어요.")
+                Hairline()
+                ValueRow(title: "역케겔 (힘 빼기)",
+                         value: "\(Int(l.inhale))초\(l.hold > 0 ? "+\(Int(l.hold))초" : "") / \(Int(l.exhale))초 × \(l.reverseReps)",
+                         caption: "들숨에 골반을 아래로 툭 풀고 날숨에 편안히 둬요.")
+                MicroCaption("약 \(Int(PFMTProgram.totalSeconds(plan) / 60) + 1)분 · 화면을 보지 않고 진동·이어폰 저음만 따라 하면 돼요. 마지막 역케겔 쿨다운은 건너뛸 수 없어요.")
             }
 
-            Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("스톱-스타트 \(settings?.edgingStage ?? 1)단계").font(.headline)
-                        Spacer()
-                        Text("쿨다운 \(settings?.cooldownSec ?? 25)초").font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    Text(stageText(settings?.edgingStage ?? 1)).font(.subheadline).foregroundStyle(.secondary)
+            BentoCard(accent: AppTheme.neonViolet) {
+                SectionHeaderRow(title: "엣징 트레이너 (5+1)", term: "엣징") {
+                    StatusPill(text: "쿨다운 \(settings?.cooldownSec ?? 25)초", color: AppTheme.neonViolet)
                 }
-                .padding(.vertical, 4)
-            } header: {
-                Text("엣징 트레이너 (5+1)")
-            } footer: {
-                Text("임계점(흥분 7~8/10)에서 멈추고 괄약근을 풀며 호흡하는 걸 5번 반복한 뒤 6번째에 마무리해요. 10~15분을 3번 연속 채우면 다음 단계로 올라가요.")
+                Text(verbatim: "스톱-스타트 \(settings?.edgingStage ?? 1)단계").font(AppTheme.metricSmall)
+                    .foregroundStyle(AppTheme.neonViolet)
+                MicroCaption(stageText(settings?.edgingStage ?? 1))
+                MicroCaption("흥분 7–8/10에서 멈추고 괄약근을 풀며 숨 쉬기를 5번 반복한 뒤 6번째에 마무리해요. 10–15분을 3번 연속 채우면 다음 단계로 올라가요.")
             }
 
             if !kegelLogs.isEmpty || !edgeLogs.isEmpty {
-                Section("최근 기록") {
+                BentoCard {
+                    SectionHeaderRow("최근 기록")
                     ForEach(recentRows) { row in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(row.text)
-                            Text(row.sub).font(.caption).foregroundStyle(.secondary)
+                            Text(verbatim: row.text).font(AppTheme.label).foregroundStyle(AppTheme.textPrimary)
+                            MicroCaption(row.sub)
                         }
                     }
                 }
             }
 
-            Section {
-            } footer: {
-                Text("참고한 연구: Pastore 2014(골반저근 재활과 사정 지연), Dorey 2005(발기 기능), 2023 스톱-스타트+괄약근 이완 비교 임상(PMC10414676), Milios 2020. 통증이나 배뇨 문제가 있으면 비뇨의학과 상담을 먼저 받으세요.")
-            }
+            MicroCaption("참고한 연구: Pastore 2014(골반저근 재활과 사정 지연), Dorey 2005(발기 기능), 2023 스톱-스타트+괄약근 이완 비교 임상(PMC10414676), Milios 2020. 통증이나 배뇨 문제가 있으면 비뇨의학과 상담을 먼저 받으세요.",
+                         color: AppTheme.textTertiary)
         }
         .navigationTitle("트레이너")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
@@ -89,19 +82,9 @@ struct TrainerDashboardView: View {
             }
         }
         .safeAreaBar(edge: .bottom) {
-            GlassEffectContainer(spacing: 10) {
-                HStack(spacing: 10) {
-                    Button { runningKegel = true } label: {
-                        Label("케겔 시작", systemImage: "waveform.path").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.glassProminent)
-                    Button { runningEdge = true } label: {
-                        Label("엣징 시작", systemImage: "timer").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.glass)
-                }
-                .controlSize(.large)
-                .font(.body.weight(.semibold))
+            HStack(spacing: 10) {
+                PrimaryActionButton(title: "케겔 시작", icon: "waveform.path", color: AppTheme.neonCyan) { runningKegel = true }
+                PrimaryActionButton(title: "엣징 시작", icon: "timer", color: AppTheme.neonViolet, filled: false) { runningEdge = true }
             }
             .padding(.horizontal, 16).padding(.bottom, 6)
         }

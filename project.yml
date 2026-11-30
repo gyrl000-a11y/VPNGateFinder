@@ -3,16 +3,11 @@ options:
   bundleIdPrefix: app.personal
   deploymentTarget:
     iOS: "27.0"
-packages:
-  FilmCameraKit:
-    path: Packages/FilmCameraKit
-  LocalAIKit:
-    path: Packages/LocalAIKit
 settings:
   base:
     # 버전은 여기 한 곳에서만 올린다 (앱과 키보드 확장이 같은 값을 써야 함)
-    MARKETING_VERSION: "2.6"
-    CURRENT_PROJECT_VERSION: "19"
+    MARKETING_VERSION: "3.0"
+    CURRENT_PROJECT_VERSION: "20"
 targets:
   DropFill:
     type: application
@@ -22,8 +17,6 @@ targets:
       - path: Shared
     dependencies:
       - target: DropFillKeyboard
-      - package: FilmCameraKit
-      - package: LocalAIKit
     info:
       path: DropFill/Info.plist
       properties:
@@ -36,8 +29,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIBackgroundModes: [audio]
         NSFaceIDUsageDescription: 개인 탭 잠금을 풀 때 Face ID를 써요.
-        NSCameraUsageDescription: 필름 카메라로 사진을 찍을 때 카메라를 써요.
-        NSPhotoLibraryAddUsageDescription: 현상한 필름 사진을 사진 앱에 저장해요.
+        NSCameraUsageDescription: APEX CONTROL에서 전면 TrueDepth 적외선 카메라로 화면 위 손 동작과 시선을 읽어요. 영상은 저장하지 않아요.
         # ProMotion 120Hz로 화면·스크롤·애니메이션을 그리게 함 (iPhone 18 Pro)
         CADisableMinimumFrameDurationOnPhone: true
         NSAppTransportSecurity:
@@ -92,8 +84,6 @@ targets:
       - path: DropFillTests
     dependencies:
       - target: DropFill
-      - package: FilmCameraKit
-      - package: LocalAIKit
     settings:
       base:
         GENERATE_INFOPLIST_FILE: "YES"

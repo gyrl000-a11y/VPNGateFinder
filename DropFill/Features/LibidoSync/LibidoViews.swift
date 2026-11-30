@@ -11,7 +11,6 @@ enum LibidoQuickLog {
         ctx.insert(l)
         try? ctx.save()
         LibidoNotifier.reschedule(context: ctx)
-        GoogleDriveBackupService.shared.noteChange(PrivateStore.container)
     }
 
     /// 오늘 솔로 기록이 있으면 횟수 +1, 없으면 새로 1회

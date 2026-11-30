@@ -76,7 +76,7 @@ final class SettingsUITests: XCTestCase {
         app.launch()
         openTab(app, "설정")
 
-        XCTAssertTrue(app.navigationBars["드랍필 설정"].waitForExistence(timeout: 10), "설정 화면이 안 열림")
+        XCTAssertTrue(app.navigationBars["설정"].waitForExistence(timeout: 10), "설정 화면이 안 열림")
         let field = app.textFields["field.address2"]
         XCTAssertTrue(scrollFind(field, in: app, "settings-field"), "설정에 상세주소 칸이 없음")
         XCTAssertTrue(app.staticTexts["상세주소"].exists, "상세주소 칸 이름이 안 보임")

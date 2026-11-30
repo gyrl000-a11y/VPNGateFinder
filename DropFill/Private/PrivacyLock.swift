@@ -54,6 +54,16 @@ final class PrivacyLock {
 
     func lock() { unlocked = false }
 
+    /// 개인 기록을 다루는 다른 화면(설정 → 백업)에서 쓰는 1회 확인. 잠금을 안 쓰거나 이미 열려 있으면 바로 통과.
+    func authenticate(reason: String) async -> Bool {
+        if isOpen || UITestMode.underTests { return true }
+        let c = LAContext()
+        c.localizedCancelTitle = "취소"
+        let ok = (try? await c.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
+        if ok { unlocked = true }
+        return ok
+    }
+
     /// 잠금을 끌 때도 본인 확인 (잠금 해제된 폰을 남이 들고 있을 때 끄지 못하게)
     func setEnabled(_ on: Bool) {
         if on { lockEnabled = true; return }
@@ -80,33 +90,30 @@ struct PrivateSectionGateView<Content: View>: View {
             VStack(spacing: 18) {
                 Spacer()
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 34, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 30, weight: .bold))
+                    .foregroundStyle(AppTheme.neonGreen)
+                    .frame(width: 72, height: 72)
+                    .background(AppTheme.neonGreen.opacity(0.15), in: .circle)
                 VStack(spacing: 6) {
-                    Text("잠겨 있음").font(.title3.weight(.semibold))
-                    Text("개인 기록은 이 기기 안에만 저장돼요.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                    Text(verbatim: "잠겨 있음").font(.system(size: 22, weight: .bold)).foregroundStyle(AppTheme.textPrimary)
+                    MicroCaption("개인 기록은 이 기기 안에만 저장돼요.")
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 240)
                 }
-                Button {
-                    lock.unlock()
-                } label: {
-                    Label("\(lock.methodName)로 열기", systemImage: "faceid")
-                        .font(.body.weight(.semibold))
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                }
-                .buttonStyle(.glassProminent)
-                .accessibilityIdentifier("private.unlock")
+                PrimaryActionButton(title: "\(lock.methodName)로 열기", icon: "faceid") { lock.unlock() }
+                    .accessibilityIdentifier("private.unlock")
+                    .frame(maxWidth: 260)
                 if let e = lock.lastError {
-                    Text(e).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
+                    MicroCaption(e, color: AppTheme.neonCrimson)
                 }
                 Spacer()
-                Text("설정 → 개인 탭에서 잠금을 끌 수 있어요.")
-                    .font(.footnote).foregroundStyle(.tertiary)
+                MicroCaption("설정 → 보안 · 개인 탭에서 잠금을 끌 수 있어요.", color: AppTheme.textTertiary)
+                    .frame(maxWidth: 260)
                     .padding(.bottom, 24)
             }
             .padding(.horizontal, 32)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(.systemGroupedBackground))
+            .background(AppTheme.bgBase)
             .onAppear { lock.unlock() }
         }
     }
@@ -116,7 +123,7 @@ struct PrivateSectionGateView<Content: View>: View {
 struct PrivacyCover: View {
     var body: some View {
         ZStack {
-            Rectangle().fill(.regularMaterial)
+            Rectangle().fill(AppTheme.bgBase)
             Image(systemName: "lock.fill")
                 .font(.system(size: 28, weight: .medium))
                 .foregroundStyle(.secondary)

@@ -2,7 +2,6 @@ import CommonCrypto
 import CryptoKit
 import Foundation
 import Security
-import LocalAIKit
 import SwiftData
 
 /// .vaultbak 암호화 원파일 백업
@@ -127,13 +126,12 @@ struct BackupPayload: Codable {
         var edge: Bool; var haptic: Bool; var audio: Bool }
     struct Challenge: Codable { var id: UUID; var date: Date; var category: String; var title: String; var minutes: Int
         var done: Bool; var rating: Int? }
-    // Phase 4 로컬 AI: 프리셋·대화 기록만 (모델 가중치·생성 이미지 파일은 넣지 않음)
-    struct Scenario: Codable { var id: UUID; var title: String; var system: String; var persona: String; var style: String
-        var examples: String; var korean: Bool; var thinking: Bool; var temperature: Float; var topP: Float
-        var repetition: Float; var maxTokens: Int; var updated: Date }
-    struct ChatSession: Codable { var id: UUID; var title: String; var preset: UUID?; var updated: Date }
-    struct ChatMessage: Codable { var id: UUID; var session: UUID; var role: String; var content: String
-        var image: String?; var created: Date }
+    // APEX CONTROL: 세션 기록·커스텀 코스 (v3.0)
+    struct ApexSession: Codable { var id: UUID; var at: Date; var sec: Double; var mode: String; var course: String
+        var title: String; var stops: Int; var edges: Int; var ponr: Int; var early: Int; var brakes: Int; var drift: Int
+        var avg: Double; var peak: Double; var finished: Bool; var released: Bool; var rules: [String]; var note: String }
+    struct ApexCourse: Codable { var id: UUID; var title: String; var mode: String; var steps: Data; var rules: [String]
+        var created: Date; var updated: Date }
 
     var cycles: [Cycle] = []
     var dayLogs: [DayLog] = []
@@ -149,14 +147,13 @@ struct BackupPayload: Codable {
     var energy: Energy?
     var presets: [Preset] = []
     var challenges: [Challenge] = []
-    var scenarios: [Scenario] = []
-    var chatSessions: [ChatSession] = []
-    var chatMessages: [ChatMessage] = []
+    var apexSessions: [ApexSession] = []
+    var apexCourses: [ApexCourse] = []
 
     var recordCount: Int {
         cycles.count + dayLogs.count + sites.count + media.count + clips.count + heatmaps.count + kegel.count
             + edging.count + libido.count + presets.count + challenges.count
-            + scenarios.count + chatSessions.count + chatMessages.count
+            + apexSessions.count + apexCourses.count
     }
 
     init() {}
@@ -180,9 +177,8 @@ struct BackupPayload: Codable {
         energy = try c.decodeIfPresent(Energy.self, forKey: .energy)
         presets = try c.decodeIfPresent([Preset].self, forKey: .presets) ?? []
         challenges = try c.decodeIfPresent([Challenge].self, forKey: .challenges) ?? []
-        scenarios = try c.decodeIfPresent([Scenario].self, forKey: .scenarios) ?? []
-        chatSessions = try c.decodeIfPresent([ChatSession].self, forKey: .chatSessions) ?? []
-        chatMessages = try c.decodeIfPresent([ChatMessage].self, forKey: .chatMessages) ?? []
+        apexSessions = try c.decodeIfPresent([ApexSession].self, forKey: .apexSessions) ?? []
+        apexCourses = try c.decodeIfPresent([ApexCourse].self, forKey: .apexCourses) ?? []
     }
 
     private static func all<T: PersistentModel>(_ ctx: ModelContext, _ t: T.Type) -> [T] {
@@ -240,18 +236,15 @@ struct BackupPayload: Codable {
             .init(id: $0.id, date: $0.date, category: $0.category, title: $0.title, minutes: $0.targetMinutes,
                   done: $0.completed, rating: $0.rating)
         }
-        p.scenarios = all(ctx, ScenarioPreset.self).map {
-            .init(id: $0.id, title: $0.title, system: $0.systemPrompt, persona: $0.persona, style: $0.speechStyle,
-                  examples: $0.fewShotExamples, korean: $0.forceKorean, thinking: $0.thinking, temperature: $0.temperature,
-                  topP: $0.topP, repetition: $0.repetitionPenalty, maxTokens: $0.maxTokens, updated: $0.updatedAt)
+        p.apexSessions = all(ctx, TrainingSessionRecord.self).map {
+            .init(id: $0.id, at: $0.startedAt, sec: $0.durationSec, mode: $0.mode, course: $0.courseID, title: $0.courseTitle,
+                  stops: $0.hardStops, edges: $0.edges, ponr: $0.ponrTaps, early: $0.earlyPonr, brakes: $0.autoBrakes,
+                  drift: $0.driftCorrections, avg: $0.avgBPM, peak: $0.peakBPM, finished: $0.finished,
+                  released: $0.released, rules: $0.rulesRaw, note: $0.note)
         }
-        // 휘발성 세션은 원래 DB에 없지만 혹시 남은 것도 빼고 저장
-        let kept = all(ctx, LocalChatSession.self).filter { !$0.isEphemeral }
-        p.chatSessions = kept.map { .init(id: $0.id, title: $0.title, preset: $0.presetID, updated: $0.updatedAt) }
-        let keptIDs = Set(kept.map(\.id))
-        p.chatMessages = all(ctx, LocalChatMessage.self).filter { keptIDs.contains($0.sessionID) }.map {
-            .init(id: $0.id, session: $0.sessionID, role: $0.role, content: $0.content,
-                  image: $0.linkedImageFileName, created: $0.createdAt)
+        p.apexCourses = all(ctx, CustomCourseModel.self).map {
+            .init(id: $0.id, title: $0.title, mode: $0.mode, steps: $0.stepsData, rules: $0.rulesRaw,
+                  created: $0.createdAt, updated: $0.updatedAt)
         }
         return p
     }
@@ -266,7 +259,7 @@ struct BackupPayload: Codable {
             wipe(BookmarkSite.self); wipe(VaultMediaItem.self); wipe(MediaClip.self); wipe(MediaWatchHeatmap.self)
             wipe(PFMTSessionLog.self); wipe(EdgingSessionLog.self); wipe(TrainerSettings.self)
             wipe(LibidoLog.self); wipe(EnergySaveConfig.self); wipe(RhythmPresetConfig.self); wipe(ChallengeSessionLog.self)
-            wipe(ScenarioPreset.self); wipe(LocalChatSession.self); wipe(LocalChatMessage.self)
+            wipe(TrainingSessionRecord.self); wipe(CustomCourseModel.self)
         }
         let cal = Calendar.current
 
@@ -363,25 +356,20 @@ struct BackupPayload: Codable {
             n.id = c.id; n.date = c.date; n.completed = c.done; n.rating = c.rating
             ctx.insert(n)
         }
-        let haveScenarios = Set(BackupPayload.all(ctx, ScenarioPreset.self).map(\.id))
-        for x in scenarios where !haveScenarios.contains(x.id) {
-            let n = ScenarioPreset(title: x.title)
-            n.id = x.id; n.systemPrompt = x.system; n.persona = x.persona; n.speechStyle = x.style
-            n.fewShotExamples = x.examples; n.forceKorean = x.korean; n.thinking = x.thinking
-            n.temperature = x.temperature; n.topP = x.topP; n.repetitionPenalty = x.repetition
-            n.maxTokens = x.maxTokens; n.updatedAt = x.updated
+        let haveApex = Set(BackupPayload.all(ctx, TrainingSessionRecord.self).map(\.id))
+        for a in apexSessions where !haveApex.contains(a.id) {
+            let n = TrainingSessionRecord()
+            n.id = a.id; n.startedAt = a.at; n.durationSec = a.sec; n.mode = a.mode; n.courseID = a.course
+            n.courseTitle = a.title; n.hardStops = a.stops; n.edges = a.edges; n.ponrTaps = a.ponr; n.earlyPonr = a.early
+            n.autoBrakes = a.brakes; n.driftCorrections = a.drift; n.avgBPM = a.avg; n.peakBPM = a.peak
+            n.finished = a.finished; n.released = a.released; n.rulesRaw = a.rules; n.note = a.note
             ctx.insert(n)
         }
-        let haveSessions = Set(BackupPayload.all(ctx, LocalChatSession.self).map(\.id))
-        for x in chatSessions where !haveSessions.contains(x.id) {
-            let n = LocalChatSession(title: x.title, presetID: x.preset)
-            n.id = x.id; n.updatedAt = x.updated
-            ctx.insert(n)
-        }
-        let haveMessages = Set(BackupPayload.all(ctx, LocalChatMessage.self).map(\.id))
-        for x in chatMessages where !haveMessages.contains(x.id) {
-            let n = LocalChatMessage(sessionID: x.session, role: x.role, content: x.content)
-            n.id = x.id; n.linkedImageFileName = x.image; n.createdAt = x.created
+        let haveCourses = Set(BackupPayload.all(ctx, CustomCourseModel.self).map(\.id))
+        for c in apexCourses where !haveCourses.contains(c.id) {
+            let n = CustomCourseModel()
+            n.id = c.id; n.title = c.title; n.mode = c.mode; n.stepsData = c.steps; n.rulesRaw = c.rules
+            n.createdAt = c.created; n.updatedAt = c.updated
             ctx.insert(n)
         }
     }
