@@ -15,6 +15,9 @@ final class BrowserModel: NSObject, ObservableObject {
     var isLoading = false
     var progress = 0.0
     var toast: String?
+    /// 아래로 스크롤하면 위·아래 막대를 접음
+    var chromeHidden = false
+    @ObservationIgnored private var lastScrollY: CGFloat = 0
     var gate: Gate = .none
     var gateInfo = ""
     /// 진단 모드: 프레임(주소)별 입력칸 목록
@@ -65,6 +68,7 @@ final class BrowserModel: NSObject, ObservableObject {
             webView.observe(\.canGoForward, options: [.new]) { [weak self] w, _ in self?.canGoForward = w.canGoForward },
             webView.observe(\.isLoading, options: [.new]) { [weak self] w, _ in self?.isLoading = w.isLoading },
             webView.observe(\.estimatedProgress, options: [.new]) { [weak self] w, _ in self?.progress = w.estimatedProgress },
+            webView.scrollView.observe(\.contentOffset, options: [.new]) { [weak self] sv, _ in self?.scrolled(sv) },
         ]
 
         // 저장해 둔 세션 쿠키를 먼저 되살리고, 마지막 페이지(대기열 포함)에서 다시 시작
@@ -77,6 +81,20 @@ final class BrowserModel: NSObject, ObservableObject {
                 self.goHome()
             }
         }
+    }
+
+    /// 손으로 아래로 넘길 때만 접고, 위로 넘기거나 맨 위면 다시 펼침 (값이 바뀔 때만 써서 화면 갱신 최소화)
+    private func scrolled(_ sv: UIScrollView) {
+        let y = sv.contentOffset.y
+        let dy = y - lastScrollY
+        lastScrollY = y
+        guard !UITestMode.on else { return }
+        if y <= 8 {
+            if chromeHidden { chromeHidden = false }
+            return
+        }
+        guard sv.isDragging || sv.isDecelerating, sv.contentSize.height > sv.bounds.height + 80 else { return }
+        if dy > 6 && !chromeHidden { chromeHidden = true } else if dy < -12 && chromeHidden { chromeHidden = false }
     }
 
     // MARK: actions

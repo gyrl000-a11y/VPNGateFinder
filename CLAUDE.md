@@ -47,6 +47,9 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 ## 스텔스 브라우저 · 영상 다운로드 (v3.0)
 
 - 열면 바로 Google. 아래 주소창(`AddressInput.resolve`: 주소 모양이면 이동, 아니면 Google 검색), 주소창을 누르면 즐겨찾기 빠른 그리드, ★로 지금 페이지 즐겨찾기.
+- v3.1: **편의 우선**(사용자 요청). `BrowserTabs`(앱 전체 하나): 여러 탭, 새 탭·뒤에서 새 탭, 링크 길게 누르면 앱 안 메뉴(사파리로 안 보냄), target=_blank는 새 탭. 저장소는 `WKWebsiteDataStore(forIdentifier:)` 고정 UUID라 앱을 닫아도 쿠키·캐시·로그인 유지, 탭 주소도 되살림. `BrowserHistory`(Application Support/Browser/history.json, 3000개). '기록·쿠키 모두 지우기'만 전부 지움.
+- 위쪽 내비게이션 막대는 숨기고 아래 유리(`glassEffect`) 주소창 + 버튼 줄. 손으로 아래로 넘기면 주소만 보이는 작은 캡슐로 접힘. 웹 아래 여백은 `scrollView.contentInset`으로 맞춤.
+- 영상 목록: 포스터/첫 장면 썸네일, 파일 이름(`displayName`), 화질 높은 순 → 용량 → 새로 찾은 순, 20초 안에 찾은 건 '새로'.
 - 영상 감지 4중: ① `MediaSniffer.script`를 **모든 프레임**(`forMainFrameOnly: false`)에 문서 시작 때 주입(fetch·XHR·media src 세터·PerformanceObserver) ② `decidePolicyFor navigationResponse`의 Content-Type ③ 저장 버튼을 누르면 `__dfRescan`이 하위 프레임까지 Shadow DOM 재검색 ④ 후보 시트(형식·용량·해상도·HLS 화질 선택).
 - `RobustMediaDownloader` 4단계 폴백: 1 풀 헤더(쿠키·Referer·Origin·UA) URLSession → 2 HLS 직접 해석(`HLSPlaylist`, AES-128은 CommonCrypto, 조각 6개 병렬·3회 재시도, TS는 `TSRemuxer`로 MP4, 영상·소리 분리 재생목록은 합침) → 3 `AVAssetDownloadURLSession` → 4 브라우저 안 fetch(격리 스크립트 영역, 2MB Base64 조각 + 답장으로 흐름 조절, blob: 포함). 단계와 HTTP 코드를 진행 화면에 보여 준다.
   - **DRM(SAMPLE-AES, skd://, KEYFORMAT이 identity가 아님)은 저장하지 않는다.** 우회 코드 넣지 말 것.

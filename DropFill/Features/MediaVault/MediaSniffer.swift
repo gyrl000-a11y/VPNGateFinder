@@ -14,7 +14,19 @@ struct DetectedMedia: Identifiable, Hashable {
     var mime: String = ""
     var width = 0
     var height = 0
+    /// 페이지 <video poster> 이미지 (작은 썸네일로 씀)
+    var poster: URL?
+    /// 처음 찾은 시각 (새로 찾은 영상을 위로)
+    var detectedAt = Date()
     var id: String { url.absoluteString }
+
+    /// 목록에 보일 이름: 주소의 파일 이름(한글 등 풀어서), 없으면 페이지 제목
+    var displayName: String {
+        let last = (url.lastPathComponent.removingPercentEncoding ?? url.lastPathComponent)
+        let generic = ["", "/", "index.m3u8", "master.m3u8", "playlist.m3u8", "video.mp4", "media"]
+        if generic.contains(last.lowercased()) || kind == .blob { return pageTitle.isEmpty ? (url.host ?? "영상") : pageTitle }
+        return last
+    }
 
     /// 모든 종류를 저장 시도한다 (blob은 4단계 브라우저 내부 추출)
     var canSave: Bool { true }
@@ -57,9 +69,9 @@ enum MediaSniffer {
       var MEDIA = /\\.(m3u8|mp4|m4v|mov|webm|mkv)(\\?|#|$)/i;
       var SEG = /\\.(ts|m4s|aac|key|vtt)(\\?|#|$)/i;
       function abs(u){ try { return new URL(String(u), location.href).href; } catch(e){ return null; } }
-      function cand(u, s, m, w, h){
+      function cand(u, s, m, w, h, p){
         var a = abs(u); if (!a || a.indexOf('data:') === 0 || a.indexOf('about:') === 0) return null;
-        return {u: a, s: s, m: m || '', w: w || 0, h: h || 0};
+        return {u: a, s: s, m: m || '', w: w || 0, h: h || 0, p: p ? (abs(p) || '') : ''};
       }
       function post(list, force){
         var out = [];
@@ -129,7 +141,7 @@ enum MediaSniffer {
         var tag = el.tagName;
         if (tag === 'VIDEO') {
           var w = el.videoWidth || 0, h = el.videoHeight || 0;
-          [el.currentSrc, el.src, el.getAttribute('src'), el.getAttribute('data-src')].forEach(function(s){ if (s) out.push(cand(s, 'dom', '', w, h)); });
+          [el.currentSrc, el.src, el.getAttribute('src'), el.getAttribute('data-src')].forEach(function(s){ if (s) out.push(cand(s, 'dom', '', w, h, el.poster)); });
         } else if (tag === 'SOURCE') {
           var p = el.parentElement, pw = p && p.videoWidth || 0, ph = p && p.videoHeight || 0;
           [el.src, el.getAttribute('src'), el.getAttribute('data-src')].forEach(function(s){ if (s) out.push(cand(s, 'dom', el.type || '', pw, ph)); });

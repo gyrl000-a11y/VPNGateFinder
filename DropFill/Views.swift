@@ -111,6 +111,9 @@ struct BrowserScreen: View {
 
     private var accent: Color { model.site.accent }
 
+    /// 아래로 스크롤하면 위 상태 띠·아래 막대를 접어 웹을 화면 끝까지 씀 (탭 막대가 작아질 때 같이)
+    private var hidden: Bool { model.chromeHidden && model.gate == .none }
+
     var body: some View {
         WebContainer(view: model.container)
             .overlay(alignment: .top) {
@@ -120,26 +123,31 @@ struct BrowserScreen: View {
                         .tint(accent)
                 }
             }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                VStack(spacing: 0) {
-                    statusStrip
-                    if let banner = model.gate.banner { gateBanner(banner) }
-                }
-                .background(AppTheme.bgBase)
-            }
+            // 알림 문구는 웹 영역 안쪽에 띄움 (위 상태 띠와 겹치던 문제)
             .overlay(alignment: .top) {
                 if let t = model.toast {
                     Text(verbatim: t)
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(AppTheme.textPrimary)
                         .padding(.horizontal, 16).padding(.vertical, 9)
-                        .background(AppTheme.bgElevated2, in: .capsule)
-                        .overlay { Capsule().strokeBorder(accent.opacity(0.5), lineWidth: 1) }
-                        .padding(.top, 10)
+                        .glassEffect(.regular.tint(accent.opacity(0.25)), in: .capsule)
+                        .padding(.top, 12)
                         .transition(.opacity.combined(with: .scale(scale: 0.9)))
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { toolbar }
+            .overlay(alignment: .bottomTrailing) {
+                if hidden { miniBar.transition(.scale.combined(with: .opacity)) }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(spacing: 0) {
+                    if !hidden { statusStrip.transition(.move(edge: .top).combined(with: .opacity)) }
+                    if let banner = model.gate.banner { gateBanner(banner) }
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !hidden { toolbar.transition(.move(edge: .bottom).combined(with: .opacity)) }
+            }
+            .animation(.snappy(duration: 0.25), value: hidden)
             .background(AppTheme.bgBase)
             .animation(.snappy, value: model.toast)
             .animation(.snappy, value: model.gate)
@@ -171,8 +179,11 @@ struct BrowserScreen: View {
             .buttonStyle(.plain)
             .accessibilityLabel("새로고침")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 5)
+        .glassEffect(.regular, in: .capsule)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
     }
 
     private func gateBanner(_ banner: String) -> some View {
@@ -206,27 +217,45 @@ struct BrowserScreen: View {
             }
             .padding(.horizontal, 4)
             .frame(height: 50)
-            .background(AppTheme.bgElevated, in: .capsule)
-            .overlay { Capsule().strokeBorder(AppTheme.borderHairline, lineWidth: 1) }
+            .glassEffect(.regular.interactive(), in: .capsule)
 
-            // 자동 진행: 켜져 있으면 포인트 색으로 채워 상태가 한눈에 보이게
-            Button {
-                settings.autoCheckoutOn.toggle()
-                model.showToast(settings.autoCheckoutOn ? "자동 진행 켬" : "자동 진행 끔")
-            } label: {
-                Image(systemName: settings.autoCheckoutOn ? "bolt.fill" : "bolt.slash")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(settings.autoCheckoutOn ? Color.black : AppTheme.textSecondary)
-                    .frame(width: 50, height: 50)
-                    .background(settings.autoCheckoutOn ? accent : AppTheme.bgElevated, in: .circle)
-                    .overlay { Circle().strokeBorder(AppTheme.borderHairline, lineWidth: 1) }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(settings.autoCheckoutOn ? "자동 진행 끄기" : "자동 진행 켜기")
+            autoButton(size: 50)
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 6)
         .padding(.top, 6)
+    }
+
+    /// 자동 진행: 켜져 있으면 포인트 색으로 채워 상태가 한눈에 보이게
+    private func autoButton(size: CGFloat) -> some View {
+        Button {
+            settings.autoCheckoutOn.toggle()
+            model.showToast(settings.autoCheckoutOn ? "자동 진행 켬" : "자동 진행 끔")
+        } label: {
+            Image(systemName: settings.autoCheckoutOn ? "bolt.fill" : "bolt.slash")
+                .font(.system(size: size * 0.36, weight: .bold))
+                .foregroundStyle(settings.autoCheckoutOn ? Color.black : AppTheme.textSecondary)
+                .frame(width: size, height: size)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(settings.autoCheckoutOn ? .regular.tint(accent).interactive() : .regular.interactive(), in: .circle)
+        .accessibilityLabel(settings.autoCheckoutOn ? "자동 진행 끄기" : "자동 진행 켜기")
+    }
+
+    /// 막대를 접었을 때 오른쪽 아래에 남는 작은 유리 버튼 (누르면 막대를 다시 펼침)
+    private var miniBar: some View {
+        HStack(spacing: 8) {
+            Button { model.chromeHidden = false } label: {
+                Image(systemName: "chevron.up").font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(AppTheme.textPrimary).frame(width: 42, height: 42)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .accessibilityLabel("도구 막대 펼치기")
+            autoButton(size: 42)
+        }
+        .padding(.trailing, 14)
+        .padding(.bottom, 8)
     }
 
     private func bar(_ icon: String, _ label: String, enabled: Bool = true, color: Color = AppTheme.textPrimary,

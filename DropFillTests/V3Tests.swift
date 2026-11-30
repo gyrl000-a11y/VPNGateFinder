@@ -241,6 +241,43 @@ final class V3Tests: XCTestCase {
         XCTAssertEqual(b2.scale, 0.2, accuracy: 0.01, "7초 날숨 끝")
     }
 
+    // MARK: 페이스 메이커 음악 맞춤
+
+    func testTempoEstimateFindsBeatAndPhase() throws {
+        // 120 BPM(0.5초마다) 박이 0.2초부터 있는 온셋 곡선, 10ms 간격 30초
+        let hop = 0.01
+        var env = [Double](repeating: 0, count: 3000)
+        var t = 0.2
+        while t < 30 { env[Int((t / hop).rounded())] = 1; t += 0.5 }
+        let r = try XCTUnwrap(TempoMath.estimate(envelope: env, hop: hop))
+        XCTAssertEqual(r.bpm, 120, accuracy: 1.5)
+        XCTAssertEqual(r.firstBeat, 0.2, accuracy: 0.03)
+        XCTAssertNil(TempoMath.estimate(envelope: [0, 0, 0], hop: hop))
+        // 소리 크기가 갑자기 커지는 곳만 남음
+        let samples = [Float](repeating: 0, count: 2048) + [Float](repeating: 0.8, count: 2048)
+        let onset = TempoMath.onsetEnvelope(samples)
+        XCTAssertEqual(onset.firstIndex { $0 > 1 }.map { $0 >= 6 && $0 <= 9 }, true)
+    }
+
+    @MainActor
+    func testPacerFixedAndMusicTempo() {
+        let p = RhythmPacerEngine(preset: .waveInterval, durationMin: 8)
+        p.source = .custom
+        p.customBPM = 100
+        XCTAssertEqual(p.fixedBPM, 100)
+        p.rateFactor = 1.5
+        XCTAssertEqual(p.fixedBPM, 150, "1.5배속이면 박자도 1.5배")
+        p.source = .music
+        p.musicBPM = 120
+        p.rateFactor = 1
+        XCTAssertEqual(p.fixedBPM, 120)
+        p.musicFirstBeat = 0.25
+        p.alignToVideo(time: 0.25)   // 딱 박 위치 → 다음 박까지 한 박
+        p.alignToVideo(time: 0.45)   // 박 지나 0.2초 → 다음 박까지 0.3초
+        XCTAssertEqual(ChallengeMedia.allCases.count, 5)
+        XCTAssertEqual(PacerColors.options.first?.name, "자동")
+    }
+
     // MARK: APEX 규칙
 
     @MainActor
