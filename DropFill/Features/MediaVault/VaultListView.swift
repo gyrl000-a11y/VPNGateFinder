@@ -302,6 +302,7 @@ private struct TagEditSheet: View {
                     }
                 }
             }
+            .oledBackground()
             .navigationTitle("태그")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

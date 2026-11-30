@@ -360,6 +360,7 @@ private struct ClipListSheet: View {
                     .swipeActions { Button("삭제", role: .destructive) { model.deleteClip(c) } }
                 }
             }
+            .oledBackground()
             .navigationTitle("구간")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("완료") { dismiss() } } }
