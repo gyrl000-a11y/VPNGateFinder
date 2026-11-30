@@ -79,7 +79,7 @@ struct SiteDirectoryView: View {
         List {
             Section {
                 HStack(spacing: 10) {
-                    Circle().fill(vpn.isOn ? Color.green : Color.secondary.opacity(0.5)).frame(width: 9, height: 9)
+                    Circle().fill(vpn.isOn ? AppTheme.neonGreen : AppTheme.textTertiary).frame(width: 9, height: 9)
                     Text(vpn.isOn ? "VPN 연결됨" : "VPN 꺼짐").font(.subheadline.weight(.medium))
                     Spacer()
                     if !vpn.isOn, VPNStatusMonitor.launchURL(from: vpn.launchURLString) != nil {
@@ -130,7 +130,8 @@ struct SiteDirectoryView: View {
             }
         }
         .searchable(text: $query, prompt: "사이트·태그 검색")
-        .navigationTitle("사이트")
+        .oledBackground()
+        .navigationTitle("즐겨찾기 관리")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("사이트 추가")
@@ -227,26 +228,27 @@ private struct SiteEditSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField("이름", text: $title)
-                    TextField("주소 (example.com)", text: $url)
-                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                } footer: {
+            OLEDScroll {
+                BentoCard {
+                    FieldRow(title: "이름", text: $title, placeholder: "비우면 주소로")
+                    Hairline()
+                    FieldRow(title: "주소", text: $url, placeholder: "example.com", keyboard: .URL)
                     if !url.isEmpty && SiteURL.normalize(url) == nil {
-                        Text("주소 형식이 맞지 않아요.").foregroundStyle(.red)
+                        MicroCaption("주소 형식이 맞지 않아요.", color: AppTheme.neonCrimson)
                     }
                 }
-                Section {
-                    TextField("분류", text: $category)
-                    TextField("태그 (쉼표로 구분)", text: $tags).textInputAutocapitalization(.never)
-                    Toggle("VPN을 켠 뒤에만 열기", isOn: $requiresVPN)
+                BentoCard {
+                    FieldRow(title: "분류", text: $category, placeholder: "예: 뉴스")
+                    Hairline()
+                    FieldRow(title: "태그", text: $tags, placeholder: "쉼표로 구분")
+                    Hairline()
+                    ToggleRow(title: "VPN을 켠 뒤에만 열기", caption: "VPN이 꺼져 있으면 먼저 VPN 서버를 고르라고 알려 줘요.",
+                              term: "VPN", isOn: $requiresVPN, tint: AppTheme.neonGreen)
                 }
-                Section {
-                    TextField("비우면 기본값", text: $ua, axis: .vertical)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                } header: {
-                    Text("User-Agent")
+                BentoCard {
+                    SectionHeaderRow("User-Agent")
+                    FieldBox(placeholder: "비우면 기본값", text: $ua, lines: 1...4)
+                    MicroCaption("사이트가 보는 브라우저 이름이에요. 모바일 화면이 이상할 때만 바꿔요.")
                 }
             }
             .navigationTitle(site == nil ? "사이트 추가" : "사이트 편집")
@@ -263,6 +265,7 @@ private struct SiteEditSheet: View {
                 tags = s.tags.joined(separator: ", "); requiresVPN = s.requiresVPN; ua = s.customUserAgent ?? ""
             }
         }
+        .presentationBackground(AppTheme.bgBase)
     }
 
     private func save() {
@@ -284,56 +287,27 @@ private struct SiteEditSheet: View {
     }
 }
 
+/// 브라우저 설정: 추가 차단 도메인 (VPN·프록시는 브라우저 아래 VPN 목록으로 옮김)
 private struct BrowserSettingsSheet: View {
-    @Bindable private var vpn = VPNStatusMonitor.shared
     @Environment(\.dismiss) private var dismiss
-    @State private var launch = ""
-    @State private var proxy = BrowserProxy.saved
     @State private var domains = ""
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField("단축어 이름 또는 앱 주소", text: $launch)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                } header: {
-                    Text("VPN 켜기 버튼")
-                } footer: {
-                    Text("단축어 앱에서 VPN을 켜는 단축어(예: '설정 → VPN 켜기' 동작)를 만들고 그 이름을 적으면 원탭으로 실행해요. 또는 VPN 앱의 URL 스킴(예: someapp://)을 적어도 돼요.")
+            OLEDScroll {
+                BentoCard {
+                    SectionHeaderRow("추가 차단 도메인")
+                    FieldBox(placeholder: "예: ads.example.com, tracker.example.net", text: $domains, lines: 2...6, keyboard: .URL)
+                    MicroCaption("기본 광고·추적·팝업 차단 규칙에 더해 막을 도메인이에요. 하위 도메인까지 막혀요. 새로 연 브라우저부터 적용돼요.")
                 }
-                Section {
-                    Picker("종류", selection: $proxy.kind) {
-                        Text("끔").tag(BrowserProxy.Kind.off)
-                        Text("SOCKS5").tag(BrowserProxy.Kind.socks5)
-                        Text("HTTP").tag(BrowserProxy.Kind.http)
-                    }
-                    if proxy.kind != .off {
-                        TextField("서버 주소", text: $proxy.host)
-                            .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        TextField("포트", value: $proxy.port, format: .number.grouping(.never)).keyboardType(.numberPad)
-                    }
-                } header: {
-                    Text("브라우저 프록시")
-                } footer: {
-                    Text("이 앱 브라우저의 접속만 프록시를 거쳐요. 새로 연 브라우저부터 적용돼요.")
-                }
-                Section {
-                    TextField("예: ads.example.com, tracker.example.net", text: $domains, axis: .vertical)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                } header: {
-                    Text("추가 차단 도메인")
-                } footer: {
-                    Text("기본 광고·추적·팝업 차단 규칙에 더해 막을 도메인이에요. 하위 도메인까지 막혀요.")
-                }
+                MicroCaption("VPN 서버·인앱 프록시·VPN 앱 바로 켜기는 브라우저 아래 막대의 방패(VPN 목록) 버튼에 있어요.",
+                             color: AppTheme.textTertiary)
             }
             .navigationTitle("브라우저 설정")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("완료") {
-                        vpn.launchURLString = launch
-                        BrowserProxy.saved = proxy
                         AdBlockRuleLoader.customDomains = domains
                             .split(whereSeparator: { $0 == "," || $0 == "\n" || $0 == " " })
                             .map(String.init).filter { AdBlockRuleLoader.rule(forDomain: $0) != nil }
@@ -341,10 +315,8 @@ private struct BrowserSettingsSheet: View {
                     }
                 }
             }
-            .onAppear {
-                launch = vpn.launchURLString
-                domains = AdBlockRuleLoader.customDomains.joined(separator: ", ")
-            }
+            .onAppear { domains = AdBlockRuleLoader.customDomains.joined(separator: ", ") }
         }
+        .presentationBackground(AppTheme.bgBase)
     }
 }
