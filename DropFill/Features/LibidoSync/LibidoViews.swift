@@ -321,23 +321,21 @@ struct SoloLogEditorView: View {
     }
 
     var body: some View {
-        List {
-            Section {
+        OLEDScroll {
+            BentoCard {
                 SoloMonthGrid(month: $month, selected: $selected, count: count(on:)) { d in editing = PickedDay(date: d) }
-            } footer: {
-                Text("날짜를 길게 누르면 여러 날을 골라 한 번에 넣을 수 있어요. 숫자는 그날 횟수예요.")
+                MicroCaption("날짜를 길게 누르면 여러 날을 골라 한 번에 넣을 수 있어요. 숫자는 그날 횟수예요.")
             }
             if !selected.isEmpty {
-                Section {
-                    Button("선택한 \(selected.count)일에 1회씩 추가") {
-                        for d in selected { addOne(on: d) }
-                        selected = []
-                    }
-                    Button("선택 해제", role: .cancel) { selected = [] }
+                PrimaryActionButton(title: "선택한 \(selected.count)일에 1회씩 추가", icon: "plus", color: AppTheme.neonAmber) {
+                    for d in selected { addOne(on: d) }
+                    selected = []
                 }
+                PrimaryActionButton(title: "선택 해제", color: AppTheme.textPrimary, filled: false) { selected = [] }
             }
         }
         .navigationTitle("솔로 기록")
+        .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { p in DayCountSheet(date: p.date) }
     }
 
@@ -386,11 +384,11 @@ private struct SoloMonthGrid: View {
                         let isSel = selected.contains(d)
                         VStack(spacing: 2) {
                             Text("\(cal.component(.day, from: d))").font(.callout.monospacedDigit())
-                            Text(n > 0 ? (n >= 5 ? "5+" : "\(n)") : " ").font(.caption2.weight(.bold)).foregroundStyle(.blue)
+                            Text(n > 0 ? (n >= 5 ? "5+" : "\(n)") : " ").font(.caption2.weight(.bold)).foregroundStyle(AppTheme.neonAmber)
                         }
                         .frame(maxWidth: .infinity, minHeight: 42)
                         .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(isSel ? Color.accentColor.opacity(0.25) : (n > 0 ? Color.blue.opacity(0.1) : Color.clear)))
+                            .fill(isSel ? AppTheme.neonAmber.opacity(0.3) : (n > 0 ? AppTheme.neonAmber.opacity(0.1) : Color.clear)))
                         .opacity(future ? 0.3 : 1)
                         .contentShape(Rectangle())
                         .onTapGesture {
@@ -425,13 +423,14 @@ private struct DayCountSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Stepper(count == 0 ? "기록 없음" : "\(count)회", value: $count, in: 0...9)
-                Picker("시간대", selection: $time) {
-                    Text("모름").tag(LibidoLog.TimeOfDay?.none)
-                    ForEach(LibidoLog.TimeOfDay.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+            OLEDScroll {
+                BentoCard {
+                    StepperRow(title: count == 0 ? "기록 없음" : "횟수", value: $count, range: 0...9, unit: "회")
+                    Hairline()
+                    Text(verbatim: "시간대").font(AppTheme.label).foregroundStyle(AppTheme.textPrimary)
+                    ChipPicker(options: [nil] + LibidoLog.TimeOfDay.allCases.map(Optional.some), selection: $time,
+                               title: { $0?.title ?? "모름" }, color: AppTheme.neonAmber)
                 }
-                .pickerStyle(.segmented)
             }
             .navigationTitle(date.formatted(.dateTime.month().day().locale(Locale(identifier: "ko_KR"))))
             .navigationBarTitleDisplayMode(.inline)
@@ -444,7 +443,8 @@ private struct DayCountSheet: View {
                 time = existing?.timeOfDay.flatMap(LibidoLog.TimeOfDay.init(rawValue:))
             }
         }
-        .presentationDetents([.height(260)])
+        .presentationDetents([.height(300)])
+        .presentationBackground(AppTheme.bgBase)
     }
 
     private func save() {
@@ -484,27 +484,24 @@ struct SoftLockGate<Content: View>: View {
             } else {
                 VStack(spacing: 16) {
                     Spacer()
-                    Image(systemName: state.symbol).font(.system(size: 36)).foregroundStyle(.blue)
-                    Text(state == .sensitivityReset ? "감도 리셋 중" : "에너지 비축 중").font(.title2.weight(.semibold))
-                    if let h = hours {
-                        Text("\(Int(h))h / \(target)h").font(.title3.monospacedDigit()).foregroundStyle(.secondary)
+                    MetricRing(progress: min(1, (hours ?? 0) / Double(max(target, 1))),
+                               value: hours.map { "\(Int($0))h" } ?? "–", label: "/ \(target)h",
+                               color: state == .sensitivityReset ? AppTheme.neonCyan : AppTheme.neonAmber, size: 140)
+                    HStack(spacing: 4) {
+                        Text(verbatim: state == .sensitivityReset ? "감도 리셋 중" : "에너지 비축 중")
+                            .font(.system(size: 22, weight: .bold)).foregroundStyle(AppTheme.textPrimary)
+                        if let term = state.glossaryTerm { InfoTooltipButton(term: term) }
                     }
-                    Text(state.detail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    MicroCaption(state.detail).multilineTextAlignment(.center)
                     Spacer()
-                    GlassEffectContainer(spacing: 10) {
-                        VStack(spacing: 10) {
-                            Button { dismiss() } label: { Text("나중에 하기").frame(maxWidth: .infinity) }
-                                .buttonStyle(.glassProminent)
-                            Button { passed = true } label: {
-                                Text(left > 0 ? "\(left)초 후 열 수 있어요" : "그래도 열기").frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.glass)
-                            .disabled(left > 0)
-                        }
-                        .controlSize(.large)
-                    }
+                    PrimaryActionButton(title: "나중에 하기", color: AppTheme.neonAmber) { dismiss() }
+                    PrimaryActionButton(title: left > 0 ? "\(left)초 후 열 수 있어요" : "그래도 열기",
+                                        color: AppTheme.textPrimary, filled: false) { passed = true }
+                        .disabled(left > 0)
                 }
                 .padding(28)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(AppTheme.bgBase)
                 .task {
                     let (input, cfg) = LibidoQuickLog.input(context: ctx)
                     let r = LibidoStateEngine.evaluate(input)

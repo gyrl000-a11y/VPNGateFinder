@@ -88,7 +88,7 @@ private struct PrivateHubContent: View {
                             title: "케겔 · 역케겔", value: "오늘 \(todayKegel)/\(dailyTarget)",
                             caption: "조이기 후 힘 빼기(이완)까지 에어팟 저음·진동 가이드")
                 }
-                NavigationLink { SoftLockGate { SiteDirectoryView() } } label: {
+                NavigationLink { SoftLockGate { StealthBrowserView() } } label: {
                     HubTile(icon: "globe", color: AppTheme.neonGreen, badge: "VPN TOP 5",
                             title: "스텔스 브라우저", value: "Google 시작",
                             caption: "광고 차단 · 빠른 VPN 추천 · 영상 감지 후 금고 저장")
