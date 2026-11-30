@@ -1,12 +1,26 @@
+import CryptoKit
 import Foundation
+import ImageIO
 import UIKit
+import UniformTypeIdentifiers
 
-/// 클립보드 기록 한 개
+/// 클립보드 기록 한 개 (글 또는 이미지)
 struct ClipItem: Codable, Identifiable, Equatable {
     var id: UUID
     var text: String
     var date: Date
     var pinned: Bool
+    /// 이미지 기록이면 원본 파일 이름 (공유 폴더 Clipboard/Images 안)
+    var imageFile: String?
+    /// 키보드 목록용 작은 썸네일 (JPEG)
+    var thumbFile: String?
+    /// 원본 형식 (public.png, public.jpeg …)
+    var imageType: String?
+    /// 같은 이미지 중복 확인용
+    var imageHash: String?
+    var byteCount: Int?
+
+    var isImage: Bool { imageFile != nil }
 
     init(id: UUID = UUID(), text: String, date: Date = Date(), pinned: Bool = false) {
         self.id = id
@@ -22,6 +36,20 @@ struct ClipItem: Codable, Identifiable, Equatable {
         text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
         date = try c.decodeIfPresent(Date.self, forKey: .date) ?? Date()
         pinned = try c.decodeIfPresent(Bool.self, forKey: .pinned) ?? false
+        imageFile = try c.decodeIfPresent(String.self, forKey: .imageFile)
+        thumbFile = try c.decodeIfPresent(String.self, forKey: .thumbFile)
+        imageType = try c.decodeIfPresent(String.self, forKey: .imageType)
+        imageHash = try c.decodeIfPresent(String.self, forKey: .imageHash)
+        byteCount = try c.decodeIfPresent(Int.self, forKey: .byteCount)
+    }
+
+    /// 목록에 보일 짧은 글 (아주 긴 글을 통째로 그리면 스크롤이 버벅여서 앞부분만)
+    var preview: String {
+        if isImage {
+            let size = byteCount.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) } ?? ""
+            return "이미지" + (size.isEmpty ? "" : " · \(size)")
+        }
+        return String(text.prefix(240)).replacingOccurrences(of: "\n", with: " ⏎ ")
     }
 }
 
@@ -132,8 +160,89 @@ final class ClipStore {
             }
             result = data
         }
+        removeOrphanImages(keeping: result)
         return result
     }
+
+    // MARK: 이미지 파일
+
+    /// 이미지 한 장 최대 크기 (키보드 확장은 메모리가 작아서)
+    static let maxImageBytes = 15 * 1024 * 1024
+
+    var imagesDirectory: URL? { fileURL?.deletingLastPathComponent().appendingPathComponent("Images", isDirectory: true) }
+
+    func imageURL(_ name: String?) -> URL? {
+        guard let name, let d = imagesDirectory else { return nil }
+        return d.appendingPathComponent(name)
+    }
+
+    /// 기록에서 빠진 이미지 파일은 지움
+    private func removeOrphanImages(keeping data: ClipData) {
+        guard let d = imagesDirectory,
+              let files = try? FileManager.default.contentsOfDirectory(atPath: d.path) else { return }
+        let keep = Set(data.items.flatMap { [$0.imageFile, $0.thumbFile].compactMap { $0 } })
+        for f in files where !keep.contains(f) {
+            try? FileManager.default.removeItem(at: d.appendingPathComponent(f))
+        }
+    }
+
+    static func hash(_ data: Data) -> String {
+        SHA256.hash(data: data).prefix(12).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// 원본을 다 풀지 않고 작은 썸네일만 만듦 (메모리 적게)
+    static func thumbnail(_ data: Data, maxPixel: Int = 180) -> Data? {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                     kCGImageSourceCreateThumbnailWithTransform: true,
+                                     kCGImageSourceThumbnailMaxPixelSize: maxPixel]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
+        return UIImage(cgImage: cg).jpegData(compressionQuality: 0.7)
+    }
+
+    /// 이미지 기록 추가. 같은 이미지는 맨 위로만 올림
+    @discardableResult
+    func addImage(_ data: Data, type: String, now: Date = Date()) -> Bool {
+        guard !data.isEmpty, data.count <= Self.maxImageBytes, let dir = imagesDirectory else { return false }
+        let h = Self.hash(data)
+        if load().items.contains(where: { $0.imageHash == h }) {
+            update { d in
+                if let i = d.items.firstIndex(where: { $0.imageHash == h }) {
+                    var it = d.items.remove(at: i)
+                    it.date = now
+                    d.items.insert(it, at: 0)
+                }
+            }
+            return true
+        }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let id = UUID()
+        let ext = UTType(type)?.preferredFilenameExtension ?? "img"
+        let file = "\(id.uuidString).\(ext)", thumb = "\(id.uuidString)_t.jpg"
+        do {
+            try data.write(to: dir.appendingPathComponent(file), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            if let t = Self.thumbnail(data) { try t.write(to: dir.appendingPathComponent(thumb), options: .atomic) }
+        } catch {
+            return false
+        }
+        var item = ClipItem(id: id, text: "", date: now)
+        item.imageFile = file
+        item.thumbFile = thumb
+        item.imageType = type
+        item.imageHash = h
+        item.byteCount = data.count
+        update { d in
+            d.items.insert(item, at: 0)
+            while d.items.count > Self.maxItems {
+                if let i = d.items.lastIndex(where: { !$0.pinned }) { d.items.remove(at: i) } else { break }
+            }
+        }
+        return true
+    }
+
+    /// 클립보드의 이미지 형식 (원본 그대로 저장)
+    static let imageTypes = [UTType.png.identifier, UTType.jpeg.identifier, UTType.heic.identifier,
+                             UTType.gif.identifier, UTType.webP.identifier, UTType.tiff.identifier]
 
     // MARK: 기록 다루기
 
@@ -196,8 +305,19 @@ final class ClipStore {
         let before = load()
         if !force && !before.autoSave { return .off }
         if !force && before.lastChangeCount == current { return .unchanged }
-        // 숨김 표시된 값(비밀번호 등)이나 글자가 없는 항목은 내용을 읽지 않고 넘어감
-        if pb.contains(pasteboardTypes: Self.concealedTypes) || !pb.hasStrings {
+        // 숨김 표시된 값(비밀번호 등)은 내용을 읽지 않고 넘어감
+        if pb.contains(pasteboardTypes: Self.concealedTypes) {
+            update { $0.lastChangeCount = current }
+            return .skipped
+        }
+        // 이미지: 원본 데이터를 그대로 저장 (UIImage로 풀지 않아 키보드 메모리를 아낌)
+        if pb.hasImages, let type = Self.imageTypes.first(where: { pb.contains(pasteboardTypes: [$0]) }),
+           let data = pb.data(forPasteboardType: type) {
+            let ok = data.count <= Self.maxImageBytes && addImage(data, type: type)
+            update { $0.lastChangeCount = current }
+            return ok ? .saved : .skipped
+        }
+        guard pb.hasStrings else {
             update { $0.lastChangeCount = current }
             return .skipped
         }
@@ -212,7 +332,11 @@ final class ClipStore {
 
     /// 기록을 골라 복사할 때: 그 복사로 바뀐 changeCount는 새 항목으로 다시 저장하지 않음
     func copyToPasteboard(_ item: ClipItem, _ pb: UIPasteboard = .general) {
-        pb.string = item.text
+        if item.isImage, let u = imageURL(item.imageFile), let data = try? Data(contentsOf: u) {
+            pb.setData(data, forPasteboardType: item.imageType ?? UTType.png.identifier)
+        } else {
+            pb.string = item.text
+        }
         let c = pb.changeCount
         update { d in
             d.lastChangeCount = c

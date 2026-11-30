@@ -28,9 +28,17 @@ final class KeyboardViewController: UIInputViewController, UITableViewDataSource
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
             guard let self, self.ready else { return }
-            if UIPasteboard.general.changeCount != self.data.lastChangeCount { self.refresh(capture: true) }
+            // 이 키보드가 마지막으로 본 값과 비교 (자동 저장을 끄면 저장된 값이 안 바뀌어서 1.5초마다 목록을 다시 그리던 문제)
+            let c = UIPasteboard.general.changeCount
+            if c != self.lastSeenChange { self.refresh(capture: true) }
         }
     }
+
+    /// 마지막으로 확인한 클립보드 changeCount
+    private var lastSeenChange = -1
+    /// 스크롤 중에 목록이 바뀌면 멈춘 뒤 다시 그림 (스크롤 도중 reloadData는 관성을 끊음)
+    private var pendingReload = false
+    private var thumbs: [UUID: UIImage] = [:]
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
@@ -56,10 +64,26 @@ final class KeyboardViewController: UIInputViewController, UITableViewDataSource
             return
         }
         if capture { store.captureIfChanged() }
-        data = store.load()
+        lastSeenChange = UIPasteboard.general.changeCount
+        let new = store.load()
         notice.isHidden = true
         table.isHidden = false
-        titleLabel.text = data.items.isEmpty ? "저장된 기록 없음" : "클립보드 \(data.items.count)/\(ClipStore.maxItems)"
+        titleLabel.text = new.items.isEmpty ? "저장된 기록 없음" : "클립보드 \(new.items.count)/\(ClipStore.maxItems)"
+        let changed = new.items != data.items
+        data = new
+        guard changed else { return }
+        if table.isDragging || table.isDecelerating { pendingReload = true } else { table.reloadData() }
+    }
+
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        if !decelerate { flushReload() }
+    }
+
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { flushReload() }
+
+    private func flushReload() {
+        guard pendingReload else { return }
+        pendingReload = false
         table.reloadData()
     }
 
@@ -87,8 +111,11 @@ final class KeyboardViewController: UIInputViewController, UITableViewDataSource
         table.dataSource = self
         table.delegate = self
         table.backgroundColor = .clear
-        table.rowHeight = UITableView.automaticDimension
-        table.estimatedRowHeight = 44
+        // 높이를 고정: 자동 높이는 추정값과 실제가 달라 스크롤 중 내용이 튀고 끊김
+        table.rowHeight = 56
+        table.estimatedRowHeight = 56
+        table.decelerationRate = .normal
+        table.showsVerticalScrollIndicator = true
         table.register(UITableViewCell.self, forCellReuseIdentifier: "c")
 
         notice.numberOfLines = 0
@@ -183,18 +210,45 @@ final class KeyboardViewController: UIInputViewController, UITableViewDataSource
         let cell = tableView.dequeueReusableCell(withIdentifier: "c", for: indexPath)
         let item = data.items[indexPath.row]
         var conf = cell.defaultContentConfiguration()
-        conf.text = item.text.replacingOccurrences(of: "\n", with: " ⏎ ")
+        // 아주 긴 글을 통째로 넣으면 줄 계산이 무거워 스크롤이 버벅임 → 앞부분만
+        conf.text = item.preview
         conf.textProperties.numberOfLines = 2
         conf.textProperties.font = .systemFont(ofSize: 15)
-        conf.image = item.pinned ? UIImage(systemName: "pin.fill") : nil
-        conf.imageProperties.tintColor = .systemOrange
+        if item.isImage {
+            conf.image = thumbnail(item) ?? UIImage(systemName: "photo")
+            conf.imageProperties.maximumSize = CGSize(width: 44, height: 44)
+            conf.imageProperties.cornerRadius = 6
+            conf.secondaryText = item.pinned ? "고정 · 누르면 복사" : "누르면 복사 → 입력칸 길게 눌러 붙여넣기"
+            conf.secondaryTextProperties.color = .secondaryLabel
+            conf.secondaryTextProperties.font = .systemFont(ofSize: 11)
+        } else {
+            conf.image = item.pinned ? UIImage(systemName: "pin.fill") : nil
+            conf.imageProperties.tintColor = .systemOrange
+        }
         cell.contentConfiguration = conf
         cell.backgroundColor = .clear
         return cell
     }
 
+    /// 작은 썸네일만 읽어서 기억 (키보드 메모리 한도가 작음)
+    private func thumbnail(_ item: ClipItem) -> UIImage? {
+        if let t = thumbs[item.id] { return t }
+        guard let u = store.imageURL(item.thumbFile), let img = UIImage(contentsOfFile: u.path) else { return nil }
+        if thumbs.count > 60 { thumbs.removeAll() }
+        thumbs[item.id] = img
+        return img
+    }
+
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
+        let item = data.items[indexPath.row]
+        // 키보드는 입력칸에 이미지를 직접 넣을 수 없어서 클립보드에 복사해 둠
+        if item.isImage {
+            store.copyToPasteboard(item)
+            lastSeenChange = UIPasteboard.general.changeCount
+            titleLabel.text = "이미지 복사됨 · 입력칸을 길게 눌러 붙여넣기"
+            return
+        }
         textDocumentProxy.insertText(data.items[indexPath.row].text)
     }
 

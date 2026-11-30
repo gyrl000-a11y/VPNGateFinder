@@ -98,6 +98,59 @@ final class ClipStoreTests: XCTestCase {
         XCTAssertEqual(s.captureIfChanged(pb), .off)
     }
 
+    private func pngData() -> Data {
+        UIGraphicsImageRenderer(size: CGSize(width: 400, height: 300)).pngData { ctx in
+            UIColor.systemOrange.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 400, height: 300))
+        }
+    }
+
+    func testImageClipsSavedWithThumbnailAndDeduped() throws {
+        let s = store()
+        let png = pngData()
+        XCTAssertTrue(s.addImage(png, type: "public.png"))
+        s.add("글")
+        XCTAssertTrue(s.addImage(png, type: "public.png"), "같은 이미지는 맨 위로만")
+        let items = s.load().items
+        XCTAssertEqual(items.count, 2)
+        let img = try XCTUnwrap(items.first)
+        XCTAssertTrue(img.isImage)
+        XCTAssertEqual(img.byteCount, png.count)
+        XCTAssertTrue(img.preview.hasPrefix("이미지"))
+        let file = try XCTUnwrap(s.imageURL(img.imageFile))
+        let thumb = try XCTUnwrap(s.imageURL(img.thumbFile))
+        XCTAssertEqual(try Data(contentsOf: file), png, "원본 그대로 저장")
+        XCTAssertNotNil(UIImage(contentsOfFile: thumb.path))
+        XCTAssertLessThanOrEqual(UIImage(contentsOfFile: thumb.path)!.size.width, 180)
+
+        // 클립보드로 다시 복사하면 이미지 데이터가 들어감
+        let pb = UIPasteboard.withUniqueName()
+        defer { UIPasteboard.remove(withName: pb.name) }
+        s.copyToPasteboard(img, pb)
+        XCTAssertEqual(pb.data(forPasteboardType: "public.png"), png)
+        XCTAssertEqual(s.captureIfChanged(pb), .unchanged)
+
+        // 지우면 파일도 사라짐
+        s.remove(img.id)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: thumb.path))
+        XCTAssertFalse(s.addImage(Data(count: ClipStore.maxImageBytes + 1), type: "public.png"), "너무 큰 이미지는 저장 안 함")
+    }
+
+    func testCaptureImageFromPasteboard() {
+        let s = store()
+        let pb = UIPasteboard.withUniqueName()
+        defer { UIPasteboard.remove(withName: pb.name) }
+        pb.setData(pngData(), forPasteboardType: "public.png")
+        XCTAssertEqual(s.captureIfChanged(pb), .saved)
+        XCTAssertTrue(s.load().items.first?.isImage == true)
+    }
+
+    func testLongTextPreviewIsShort() {
+        let item = ClipItem(text: String(repeating: "가", count: 20_000))
+        XCTAssertEqual(item.preview.count, 240, "목록에는 앞부분만 그려서 스크롤이 가볍게")
+    }
+
     func testGroupCandidatesIncludeSideStoreTeamSuffix() {
         // SideStore는 번들 ID와 App Group 이름 끝에 팀 ID(대문자·숫자 10자)를 붙인다
         let c = ClipStore.groupCandidates()

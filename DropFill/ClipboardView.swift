@@ -153,8 +153,12 @@ struct ClipboardView: View {
             if item.pinned {
                 Image(systemName: "pin.fill").foregroundStyle(.orange).font(.caption)
             }
+            if item.isImage, let u = m.store.imageURL(item.thumbFile), let img = UIImage(contentsOfFile: u.path) {
+                Image(uiImage: img).resizable().scaledToFill()
+                    .frame(width: 56, height: 56).clipShape(.rect(cornerRadius: 8))
+            }
             VStack(alignment: .leading, spacing: 3) {
-                Text(item.text).lineLimit(3).font(.body)
+                Text(verbatim: item.preview).lineLimit(3).font(.body)
                 Text(item.date, style: .relative).font(.caption2).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
