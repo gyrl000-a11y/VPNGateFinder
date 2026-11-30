@@ -432,18 +432,19 @@ struct EdgingPacerView: View {
 
     private var finishSheet: some View {
         NavigationStack {
-            Form {
-                Section {
-                    LabeledContent("시간", value: time(r.elapsed))
-                    LabeledContent("스톱-이완", value: "\(r.stops)회")
+            OLEDScroll {
+                BentoCard {
+                    ValueRow(title: "시간", value: time(r.elapsed))
+                    Hairline()
+                    ValueRow(title: "스톱-이완", value: "\(r.stops)회", caption: "임계점에서 멈추고 힘을 푼 횟수예요. 5번이 목표예요.")
                 }
-                Section {
-                    Picker("끝낸 방식", selection: $released) {
-                        Text("비사정 종료").tag(false)
-                        Text("마무리").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    Stepper("이완이 잘 됐나요 \(score)/5", value: $score, in: 1...5)
+                BentoCard {
+                    Text(verbatim: "끝낸 방식").font(AppTheme.label).foregroundStyle(AppTheme.textPrimary)
+                    ChipPicker(options: [false, true], selection: $released,
+                               title: { $0 ? "마무리" : "비사정 종료" }, color: AppTheme.neonViolet)
+                    Hairline()
+                    StepperRow(title: "이완이 잘 됐나요", caption: "골반 힘이 잘 풀렸으면 5에 가깝게 골라요.",
+                               value: $score, range: 1...5, unit: "/5")
                 }
             }
             .navigationTitle("세션 기록")
@@ -488,50 +489,50 @@ private struct TrainerSettingsSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Toggle("시작일로 주차 자동 계산", isOn: $autoWeek)
+            OLEDScroll {
+                BentoCard {
+                    SectionHeaderRow("케겔 프로그램", term: "케겔")
+                    ToggleRow(title: "시작일로 주차 자동 계산", isOn: $autoWeek, tint: AppTheme.neonCyan)
                     if autoWeek {
                         DatePicker("시작일", selection: $settings.programStartDate, in: ...Date(), displayedComponents: .date)
+                            .foregroundStyle(AppTheme.textPrimary)
                     } else {
-                        Stepper("\(max(1, settings.currentProgramWeek))주차", value: $settings.currentProgramWeek, in: 1...12)
+                        StepperRow(title: "지금 주차", value: Binding(get: { max(1, settings.currentProgramWeek) },
+                                                                 set: { settings.currentProgramWeek = $0 }),
+                                   range: 1...12, unit: "주차")
                     }
-                } header: { Text("케겔 프로그램") }
-                Section {
-                    Stepper("쿨다운 \(settings.cooldownSec)초", value: $settings.cooldownSec, in: 10...60, step: 5)
-                    Picker("엣징 단계", selection: $settings.edgingStage) {
-                        Text("1단계").tag(1)
-                        Text("2단계").tag(2)
-                        Text("3단계").tag(3)
-                    }
-                } header: { Text("엣징") }
-                Section {
-                    VStack(alignment: .leading) {
-                        Text("진동 세기 \(Int(settings.hapticIntensityScale * 100))%")
-                        Slider(value: $settings.hapticIntensityScale, in: 0.3...1.0)
-                    }
-                    Picker("이어폰 연결 시", selection: $settings.audioPulseMode) {
-                        ForEach(AudioPulseCoach.Mode.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
-                    }
-                    VStack(alignment: .leading) {
-                        Text("소리 크기 \(Int(settings.audioPulseVolume * 100))%")
-                        Slider(value: $settings.audioPulseVolume, in: 0.1...1.0)
-                    }
-                } header: {
-                    Text("신호")
-                } footer: {
-                    Text("소리는 에어팟·이어폰이 연결돼 있을 때만 나요. 스피커로는 실수로 들리지 않게 자동으로 꺼져요.")
                 }
-                Section {
+                BentoCard {
+                    SectionHeaderRow("엣징", term: "엣징")
+                    StepperRow(title: "쿨다운", caption: "멈춘 뒤 다시 시작하기까지 쉬는 시간이에요.",
+                               value: $settings.cooldownSec, range: 10...60, step: 5, unit: "초")
+                    Hairline()
+                    Text(verbatim: "엣징 단계").font(AppTheme.label).foregroundStyle(AppTheme.textPrimary)
+                    ChipPicker(options: [1, 2, 3], selection: $settings.edgingStage, title: { "\($0)단계" }, color: AppTheme.neonViolet)
+                }
+                BentoCard {
+                    SectionHeaderRow("신호")
+                    SliderRow(title: "진동 세기", value: $settings.hapticIntensityScale, range: 0.3...1.0, step: 0.05,
+                              format: { "\(Int($0 * 100))%" }, tint: AppTheme.neonCyan)
+                    Hairline()
+                    Text(verbatim: "이어폰 연결 시").font(AppTheme.label).foregroundStyle(AppTheme.textPrimary)
+                    ChipPicker(options: AudioPulseCoach.Mode.allCases.map(\.rawValue), selection: $settings.audioPulseMode,
+                               title: { raw in AudioPulseCoach.Mode.allCases.first { $0.rawValue == raw }?.title ?? raw },
+                               color: AppTheme.neonCyan)
+                    Hairline()
+                    SliderRow(title: "소리 크기", value: Binding(get: { Double(settings.audioPulseVolume) },
+                                                              set: { settings.audioPulseVolume = Float($0) }),
+                              range: 0.1...1.0, step: 0.05, format: { "\(Int($0 * 100))%" }, tint: AppTheme.neonCyan)
+                    MicroCaption("소리는 에어팟·이어폰이 연결돼 있을 때만 나요. 스피커로는 실수로 들리지 않게 자동으로 꺼져요.")
+                }
+                BentoCard {
+                    SectionHeaderRow("케겔 알림")
                     ForEach([8, 12, 18, 22], id: \.self) { h in
-                        Toggle("\(h)시", isOn: Binding(get: { settings.dailyReminderHours.contains(h) }, set: { on in
+                        ToggleRow(title: "\(h)시", isOn: Binding(get: { settings.dailyReminderHours.contains(h) }, set: { on in
                             if on { settings.dailyReminderHours.append(h) } else { settings.dailyReminderHours.removeAll { $0 == h } }
-                        }))
+                        }), tint: AppTheme.neonCyan)
                     }
-                } header: {
-                    Text("케겔 알림")
-                } footer: {
-                    Text("정한 시간에 ‘케겔 루틴 시간’ 알림을 보내요.")
+                    MicroCaption("정한 시간에 '케겔 루틴 시간' 알림을 보내요.")
                 }
             }
             .navigationTitle("트레이너 설정")
@@ -548,6 +549,7 @@ private struct TrainerSettingsSheet: View {
                 }
             }
             .onAppear { autoWeek = settings.currentProgramWeek == 0 }
+            .presentationBackground(AppTheme.bgBase)
         }
     }
 }
