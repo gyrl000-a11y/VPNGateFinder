@@ -97,90 +97,84 @@ struct LibidoSyncDashboardView: View {
         let input = LibidoQuickLog.input(logs: logs, records: records, cycleSettings: cycleSettings.first, config: cfg)
         let r = LibidoStateEngine.evaluate(input, now: tick)
         let rec = OptimalSaveAnalyzer.recommend(input.events, now: tick)
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 10) {
-                        Image(systemName: r.state.symbol).font(.title2).foregroundStyle(color(r.state))
-                        Text(r.state.title).font(.title2.weight(.bold))
-                        Spacer()
-                    }
-                    Text(r.state.detail).font(.subheadline).foregroundStyle(.secondary)
-                    Text(r.reason).font(.footnote.weight(.medium))
-                    if let h = r.hoursSaved {
-                        let target = Double(cfg?.targetSaveHours ?? 48)
-                        Gauge(value: min(h, target), in: 0...target) { Text("비축") }
-                            .gaugeStyle(.accessoryLinearCapacity)
-                            .tint(h >= target ? .green : .blue)
-                        HStack {
-                            Text("비축 경과").font(.caption).foregroundStyle(.secondary)
-                            Spacer()
-                            Text("\(Int(h))h / \(Int(target))h").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                        }
-                    }
-                    Text("최근 7일 솔로 \(r.weeklySolo)회").font(.caption).foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 4)
-            }
-
-            if let rec {
-                Section {
+        let target = Double(cfg?.targetSaveHours ?? 48)
+        OLEDScroll {
+            BentoCard(accent: color(r.state)) {
+                HStack(alignment: .center, spacing: 18) {
+                    MetricRing(progress: min(1, (r.hoursSaved ?? 0) / max(target, 1)),
+                               value: r.hoursSaved.map { "\(Int($0))h" } ?? "–", label: "/ \(Int(target))h 목표",
+                               color: color(r.state), size: 124)
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(rec.text).font(.subheadline.weight(.semibold))
-                        Text("관계 \(rec.samples)번의 컨디션 점수로 계산했어요.").font(.caption).foregroundStyle(.secondary)
-                        Button("목표에 적용") {
-                            cfg?.targetSaveHours = rec.hours.target
-                            if rec.freq != .f4plus { cfg?.weeklySoloLimit = rec.freq.limit }
-                            try? ctx.save()
-                            LibidoNotifier.reschedule(context: ctx)
+                        HStack(spacing: 4) {
+                            StatusPill(text: r.state.title, color: color(r.state), icon: r.state.symbol)
+                            if let term = r.state.glossaryTerm { InfoTooltipButton(term: term) }
                         }
-                        .buttonStyle(.bordered)
+                        Text(verbatim: r.reason).font(.system(size: 14, weight: .semibold)).foregroundStyle(AppTheme.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(verbatim: "최근 7일 솔로 \(r.weeklySolo)회").font(.system(size: 13)).foregroundStyle(AppTheme.textSecondary)
                     }
-                    .padding(.vertical, 2)
-                } header: { Text("개인 최적 비축 구간") }
-            } else {
-                Section {
-                    Text("관계 후 컨디션 점수를 \(OptimalSaveAnalyzer.minSamples)번 이상 남기면 나에게 맞는 비축 시간과 빈도를 찾아 줘요.")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                } header: { Text("개인 최적 비축 구간") }
+                }
+                MicroCaption(r.state.detail)
             }
 
-            Section {
-                NavigationLink { SoloLogEditorView() } label: { Label("날짜·횟수 직접 입력", systemImage: "calendar.badge.plus") }
+            BentoCard {
+                SectionHeaderRow(title: "개인 최적 비축 구간", term: "에너지 비축") { EmptyView() }
+                if let rec {
+                    Text(verbatim: rec.text).font(.system(size: 15, weight: .semibold)).foregroundStyle(AppTheme.neonGreen)
+                    MicroCaption("관계 \(rec.samples)번의 컨디션 점수로 계산했어요.")
+                    PrimaryActionButton(title: "목표에 적용", color: AppTheme.neonGreen, filled: false) {
+                        cfg?.targetSaveHours = rec.hours.target
+                        if rec.freq != .f4plus { cfg?.weeklySoloLimit = rec.freq.limit }
+                        try? ctx.save()
+                        LibidoNotifier.reschedule(context: ctx)
+                    }
+                } else {
+                    MicroCaption("관계 후 컨디션 점수를 \(OptimalSaveAnalyzer.minSamples)번 이상 남기면 나에게 맞는 비축 시간과 빈도를 찾아 줘요.")
+                }
+            }
+
+            BentoCard {
+                NavigationLink { SoloLogEditorView() } label: {
+                    BentoRow(icon: "calendar.badge.plus", color: AppTheme.neonAmber, title: "날짜·횟수 직접 입력",
+                             caption: "지난 기록을 달력에서 한꺼번에 적어요.")
+                }
+                .buttonStyle(.plain)
             }
 
             if !logs.isEmpty {
-                Section("최근 기록") {
-                    ForEach(logs.prefix(12)) { l in
+                BentoCard {
+                    SectionHeaderRow("최근 기록")
+                    ForEach(Array(logs.prefix(12))) { l in
                         HStack {
-                            Text(l.kind.title + (l.kind == .soloRelease && l.count > 1 ? " \(l.count)회" : ""))
-                            if let s = l.conditionScore { Text("컨디션 \(s)/5").font(.caption).foregroundStyle(.secondary) }
+                            Text(verbatim: l.kind.title + (l.kind == .soloRelease && l.count > 1 ? " \(l.count)회" : ""))
+                                .font(AppTheme.label).foregroundStyle(AppTheme.textPrimary)
+                            if let s = l.conditionScore {
+                                Text(verbatim: "컨디션 \(s)/5").font(AppTheme.caption).foregroundStyle(AppTheme.textSecondary)
+                            }
                             Spacer()
-                            Text(l.timestamp.formatted(.dateTime.month().day().hour().minute().locale(Locale(identifier: "ko_KR"))))
-                                .font(.caption).foregroundStyle(.secondary)
+                            Text(verbatim: l.timestamp.formatted(.dateTime.month().day().hour().minute().locale(Locale(identifier: "ko_KR"))))
+                                .font(AppTheme.caption).foregroundStyle(AppTheme.textSecondary)
+                        }
+                        .contextMenu {
+                            Button("지우기", systemImage: "trash", role: .destructive) { ctx.delete(l); try? ctx.save() }
                         }
                     }
-                    .onDelete { idx in
-                        let list = Array(logs.prefix(12))
-                        for i in idx { ctx.delete(list[i]) }
-                        try? ctx.save()
-                    }
+                    MicroCaption("기록을 길게 누르면 지울 수 있어요.", color: AppTheme.textTertiary)
                 }
             }
         }
         .navigationTitle("컨디션")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }.accessibilityLabel("비축 설정")
             }
         }
         .safeAreaBar(edge: .bottom) {
-            GlassEffectContainer(spacing: 8) {
-                HStack(spacing: 8) {
-                    quick("솔로 완료", "plus") { LibidoQuickLog.addSoloToday(context: ctx); tick = Date() }
-                    quick("엣징(비사정)", "hand.raised") { LibidoQuickLog.record(type: .soloEdgingOnly, context: ctx); tick = Date() }
-                    quick("관계", "heart") { partnerSheet = true }
-                }
+            HStack(spacing: 8) {
+                quick("솔로 완료", "plus", AppTheme.neonAmber) { LibidoQuickLog.addSoloToday(context: ctx); tick = Date() }
+                quick("엣징(비사정)", "hand.raised", AppTheme.neonViolet) { LibidoQuickLog.record(type: .soloEdgingOnly, context: ctx); tick = Date() }
+                quick("관계", "heart", AppTheme.neonPink) { partnerSheet = true }
             }
             .padding(.horizontal, 16).padding(.bottom, 6)
         }
@@ -195,23 +189,37 @@ struct LibidoSyncDashboardView: View {
         }
     }
 
-    private func quick(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
+    private func quick(_ title: String, _ icon: String, _ c: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 3) {
                 Image(systemName: icon).font(.system(size: 17, weight: .semibold))
-                Text(title).font(.caption.weight(.semibold))
+                Text(verbatim: title).font(.system(size: 12, weight: .semibold))
             }
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .foregroundStyle(c)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(AppTheme.bgElevated, in: .rect(cornerRadius: 16))
+            .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(c.opacity(0.4), lineWidth: 1) }
         }
-        .buttonStyle(.glass)
+        .buttonStyle(.plain)
     }
 
     private func color(_ s: LibidoState) -> Color {
         switch s {
-        case .energySave: return .blue
-        case .peakReady: return .green
-        case .freeWindow: return .secondary
-        case .sensitivityReset: return .orange
+        case .energySave: return AppTheme.neonAmber
+        case .peakReady: return AppTheme.neonGreen
+        case .freeWindow: return AppTheme.textSecondary
+        case .sensitivityReset: return AppTheme.neonCyan
+        }
+    }
+}
+
+extension LibidoState {
+    var glossaryTerm: String? {
+        switch self {
+        case .energySave: return "에너지 비축"
+        case .peakReady: return "실전 피크"
+        case .sensitivityReset: return "감도 리셋"
+        case .freeWindow: return nil
         }
     }
 }
@@ -223,14 +231,11 @@ private struct PartnerLogSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Picker("컨디션", selection: $score) {
-                        ForEach(1...5, id: \.self) { Text("\($0)").tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                } footer: {
-                    Text("1 = 별로, 5 = 최고. 이 점수로 나에게 맞는 비축 시간을 찾아요.")
+            OLEDScroll {
+                BentoCard {
+                    SectionHeaderRow("컨디션")
+                    ChipPicker(options: [1, 2, 3, 4, 5], selection: $score, title: { "\($0)" }, color: AppTheme.neonPink)
+                    MicroCaption("1 = 별로, 5 = 최고. 이 점수로 나에게 맞는 비축 시간을 찾아요.")
                 }
             }
             .navigationTitle("관계 기록")
@@ -240,7 +245,8 @@ private struct PartnerLogSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("저장") { onSave(score); dismiss() } }
             }
         }
-        .presentationDetents([.height(260)])
+        .presentationDetents([.height(280)])
+        .presentationBackground(AppTheme.bgBase)
     }
 }
 
@@ -252,29 +258,38 @@ private struct EnergySaveSettingsSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Stepper("비축 목표 \(config.targetSaveHours)시간", value: $config.targetSaveHours, in: 12...168, step: 12)
-                    Stepper("저위험 구간 \(config.leadDaysBeforeLowRisk)일 전부터 비축", value: $config.leadDaysBeforeLowRisk, in: 0...5)
-                    Stepper("주간 솔로 상한 \(config.weeklySoloLimit)회", value: $config.weeklySoloLimit, in: 1...14)
-                    Stepper("열기 전 쉬어 가기 \(config.softLockCooldownSec)초", value: $config.softLockCooldownSec, in: 0...60, step: 5)
-                    Toggle("주말(토요일)도 목표일로", isOn: $config.includeWeekends)
+            OLEDScroll {
+                BentoCard {
+                    StepperRow(title: "비축 목표", caption: PlainLanguageGuide.entry("에너지 비축")?.easy,
+                               value: $config.targetSaveHours, range: 12...168, step: 12, unit: "시간")
+                    Hairline()
+                    StepperRow(title: "저위험 구간 며칠 전부터 비축", value: $config.leadDaysBeforeLowRisk, range: 0...5, unit: "일")
+                    Hairline()
+                    StepperRow(title: "주간 솔로 상한", value: $config.weeklySoloLimit, range: 1...14, unit: "회")
+                    Hairline()
+                    StepperRow(title: "열기 전 쉬어 가기", caption: "비축·리셋 중 사이트·보관함을 열 때 기다리는 시간이에요.",
+                               value: $config.softLockCooldownSec, range: 0...60, step: 5, unit: "초")
+                    Hairline()
+                    ToggleRow(title: "주말(토요일)도 목표일로", isOn: $config.includeWeekends, tint: AppTheme.neonAmber)
                 }
-                Section {
+                BentoCard {
+                    SectionHeaderRow("기념일 · 목표일")
                     ForEach(config.customTargetDates.sorted(), id: \.self) { d in
-                        Text(d.formatted(.dateTime.year().month().day().locale(Locale(identifier: "ko_KR"))))
-                    }
-                    .onDelete { idx in
-                        let sorted = config.customTargetDates.sorted()
-                        let remove = Set(idx.map { sorted[$0] })
-                        config.customTargetDates.removeAll { remove.contains($0) }
+                        HStack {
+                            Text(verbatim: d.formatted(.dateTime.year().month().day().locale(Locale(identifier: "ko_KR"))))
+                                .foregroundStyle(AppTheme.textPrimary)
+                            Spacer()
+                            Button(role: .destructive) { config.customTargetDates.removeAll { $0 == d } } label: {
+                                Image(systemName: "minus.circle.fill").foregroundStyle(AppTheme.neonCrimson)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                     HStack {
                         DatePicker("날짜", selection: $newDate, in: Date()..., displayedComponents: .date)
+                            .foregroundStyle(AppTheme.textPrimary)
                         Button("추가") { config.customTargetDates.append(Calendar.current.startOfDay(for: newDate)) }
                     }
-                } header: {
-                    Text("기념일·목표일")
                 }
             }
             .navigationTitle("비축 설정")
@@ -285,6 +300,7 @@ private struct EnergySaveSettingsSheet: View {
                 }
             }
         }
+        .presentationBackground(AppTheme.bgBase)
     }
 }
 

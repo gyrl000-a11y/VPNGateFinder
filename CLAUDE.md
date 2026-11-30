@@ -4,7 +4,7 @@ Supreme KR · Palace KR 모바일 사이트용 개인 iOS 앱. WKWebView 브라�
 장바구니 담기 → 체크아웃 자동 이동 → 연락처·배송지·카드·통관 정보 자동입력까지 해 준다.
 사용자 혼자 쓰는 앱이고, 출시하지 않고 무료 Apple ID로 SideStore/Sideloadly 사이드로드한다.
 사이드로드 슬롯이 적어서 이 앱을 '슈퍼앱'처럼 키운다: v2.0부터 클립보드 기록(최대 50개) + 클립보드 키보드(DropFill Clip)가 들어 있다.
-v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, Face ID로 잠긴 **개인 탭**이 있다 (모듈 1: 주기 레이더).
+v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, Face ID로 잠긴 **개인 탭**이 있다 (주기 레이더 · 컨디션 · 트레이너 · APEX CONTROL · 스텔스 브라우저 · 보관함).
 개인 탭 기능 명세는 사용자가 준 `ios_personal_superapp_spec.md`(모듈 1~4, 사용자 PC 바탕화면에 있고 저장소에는 없음)를 따른다. 단, 알림 문구는 **돌려 말하지 않고 있는 그대로** 쓴다 (사용자 요청).
 
 ## iOS 27 전용 코드 규칙 (v2.4~)
@@ -24,37 +24,43 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 
 - 사용자 기기는 **iPhone 18 Pro**. 다른 기기 호환은 신경 쓰지 않는다. 12GB RAM·A20 Pro·ProMotion 120Hz 기준으로 최적화한다.
 - `CADisableMinimumFrameDurationOnPhone`로 앱 전체 120Hz. 쇼츠 피드는 앞뒤 2칸(플레이어 5개) 미리 준비.
-- 탭: Supreme · Palace · 카메라 · 개인 · 설정 (6개 이상이면 iOS가 '더 보기'로 숨김). 클립보드 기록은 설정 맨 위 줄로 옮겼다.
+- 탭: Supreme · Palace · 개인 · 설정 (v3.0에서 카메라 탭 삭제). 클립보드 기록·백업·저장 공간은 설정 탭에 있다.
 
-## 필름 카메라 (`Packages/FilmCameraKit`, v2.5)
+## v3.0에서 없앤 것 (다시 넣지 말 것)
 
-- 사용자 명세 `filmcamerakit_iphone_18_pro.md`(바탕화면, 저장소에는 없음). 로컬 Swift 패키지, **Swift 6 언어 모드**, iOS 27. 앱 본체는 Swift 5 그대로.
-- 진입: 카메라 탭(누르면 전체 화면, 원래 탭으로 돌아감) + `OpenFilmCameraIntent`(액션 버튼·Siri, 확장 없음). 닫으면 세션 정지·MTLHeap 해제.
-- `HardwareCapabilityGuard`: 메인 카메라 포맷의 `min/maxLensAperture` 차이와 48MP 지원으로 판단. 시뮬레이터에선 꺼짐(테스트가 확인).
-- iOS 27 조리개 API: `setExposureModeCustom(lensAperture:duration:iso:)` + `AVCaptureDevice.autoLensAperture/autoExposureDuration/autoISO`(조리개 우선). 포맷의 `supportsExposureModeCustom(...)`로 먼저 확인.
-- 파이프라인 `A20FilmPipeline`: ProRAW(DNG) → `CIRAWFilter`(선명도 0, NR 0.05, 로컬 톤매핑 DR별, boost 0) → 선형 16-bit 텍스처 → 1/4 하이라이트 추출·블러 → `fused_develop` 단일 패스 → 10-bit HEIF(P3) → 사진 앱(추가 전용 권한).
-  - 명세의 'HDR Gain Map'은 쓰지 않는다: ProRAW DNG에는 게인 맵이 없고, 선형 RAW의 1 초과 값이 같은 정보(하이라이트)다.
-  - 셰이더는 `FilmShaders.source` 문자열을 카메라를 열 때 런타임 컴파일(프로세스 캐시). 같은 셰이더를 `FilmCameraTests`가 시뮬레이터 GPU에서 실행해 검증한다.
-  - 텍스처 ↔ Core Image 위아래 방향은 `A20FilmPipeline.image(from:)` 한 곳에서만. 테스트가 뒤집힘을 검사.
-- 필름 룩은 자체 제작(`FilmLUT`, 특정 필름 제품 LUT 금지). 커스텀 프리셋은 `FileFilmStorage`(Application Support/FilmCamera JSON).
-- 시뮬레이터에 카메라가 없어 촬영·조리개·Camera Control 동작은 실기기에서만 확인 가능. CI는 컴파일·셰이더·계산만 검증한다.
+- 사용자 명세 `ios_superapp_master_update_spec.md`(저장소에는 없음) + 사용자 요청으로 **필름 카메라(FilmCameraKit), 로컬 AI 대화·이미지 생성(LocalAIKit), Google Drive 자동 백업**을 지웠다. 패키지 의존(mlx 등)도 없다.
+- 개인 저장소 구조를 바꾸면 SwiftData가 저장소를 못 열어 기록 전체를 잃을 수 있어서, 없앤 기능의 모델 정의(`BackupSettings`, `InstalledAIModel`, `ScenarioPreset`, `LocalChatSession`, `LocalChatMessage`, `GeneratedImageItem`)는 `DropFill/Legacy/LegacyStoreModels.swift`에 **이름·칸 그대로** 남겼다. 지우거나 칸을 바꾸지 말 것.
+- `StorageJanitor`: v3.0 첫 실행 때 한 번 `Application Support/Vault/AIModels`(받아 둔 AI 모델, 수십 GB)·`Vault/Generated`·`FilmCamera` 폴더와 Drive 키체인 토큰, 예전 AI 줄을 지운다. 설정 → 저장 공간에서 용량 보기·남은 파일·캐시 지우기.
+- `NSCameraUsageDescription`은 APEX CONTROL(TrueDepth)용으로 남긴다. 사진 앱 권한은 없앴다.
 
-## 로컬 AI (`Packages/LocalAIKit`, v2.6)
+## 디자인 (다크 OLED 벤토, v3.0)
 
-- 사용자 명세 `ios_personal_superapp_phase4_spec.md`(바탕화면, 저장소에는 없음). Swift 6 모드, iOS 27. 의존: mlx-swift 0.33, mlx-swift-lm 3.33(MLXLLM), swift-transformers(토크나이저).
-- `StableDiffusionMLX` 타깃은 mlx-swift-examples의 StableDiffusion(MIT)을 가져와 **로컬 폴더에서만** 읽게 고친 것 (Swift 5 모드, 다운로드 코드 제거). 생성 루프는 같은 타깃의 `LocalDiffusionRunner`에서 돌리고 밖으로는 CGImage·HEIC만 낸다.
-- `OnDeviceModelSession.shared`: LLM · 이미지 모델 · 필름 카메라 GPU 힙을 **동시에 올리지 않는다**. 카메라 열기(`CameraRouter.presented`)·백그라운드·메모리 경고·화면 나감에서 `unloadAll()`. MLX를 안 썼으면 `clearCache`도 부르지 않는다(시뮬레이터에서 Metal을 깨우지 않게).
-- 모델 가중치는 앱에 넣지 않는다: 파일 앱 폴더 가져오기 또는 Hugging Face 1회 다운로드 → `Application Support/Vault/AIModels/{LLM,Diffusion}/<UUID>`. 생성 이미지는 `Vault/Generated/*.heic` (사진 앱에 저장하지 않음, 백업 제외).
-- Qwen3 생각 모드는 기본 끔(`additionalContext["enable_thinking"]`). 휘발성 대화는 DB에 쓰지 않는다.
-- 백업(`BackupPayload`)에는 프리셋·대화만 넣는다 (휘발성 세션·모델·이미지 파일 제외).
-- 시뮬레이터에선 MLX가 돌지 않아 CI는 컴파일·저장·백업·폴더 판별만 검사한다. 실제 생성 속도·메모리는 실기기에서 확인.
+- 토큰·컴포넌트는 `DropFill/DesignSystem/AppTheme.swift` 한 곳: 배경 `#000000`, 카드 `#111318`, 입력 `#1A1D24`, 테두리 흰색 8%. 의미 색 neonGreen(저위험·완료·VPN 양호) · neonAmber(주의·비축·PMS) · neonCrimson(고위험·PONR·**Supreme 포인트**) · neonCyan(역케겔·호흡·**Palace 포인트**) · neonViolet(보관함·APEX), 필요하면 neonPink(주기·APEX 강조).
+- 화면은 `OLEDScroll { BentoCard { ... } }`로 만든다. 기본 `Form`/`List(.insetGrouped)`는 새로 쓰지 않는다. 카드 안 줄은 `FieldRow`·`ToggleRow`·`ValueRow`·`StepperRow`·`SliderRow`·`BentoRow`·`Hairline`, 버튼은 `PrimaryActionButton`, 상태는 `StatusPill`, 큰 수치는 `MetricRing`/`AppTheme.metric`.
+  - 예외: 끌어서 순서 바꾸기·밀어서 지우기가 필요한 목록(즐겨찾기 관리, 클립보드)은 `List`를 쓰되 `.oledBackground()`로 검게.
+- 앱 전체 `.preferredColorScheme(.dark)`. 탭 막대는 시스템 `Tab` API, 선택 색은 탭별 포인트 색.
+- 영상 위 플레이어 컨트롤(보관함 플레이어·쇼츠 피드·트레이너 세션)은 유리(`glassEffect`)를 그대로 써도 된다.
+- 전문용어·설정 항목 아래에는 `MicroCaption`(12pt, `#94A3B8`)으로 1–2줄 쉬운 한국어 설명. 용어 설명은 `PlainLanguageGuide.entries` 한 곳에 넣고 `InfoTooltipButton(term:)`·`TechniqueGlossarySheet`가 같이 쓴다.
+- **취소선 버그**: `Text("1~4주 ... 5~8주")`처럼 문자열 리터럴에 `~`가 두 번 있으면 마크다운 취소선이 된다. 공용 컴포넌트는 전부 `Text(verbatim:)`. 직접 `Text`를 쓸 땐 `Text(verbatim:)`/`Text(plain:)` 또는 범위를 `–`로. 마크다운이 필요하면 `MarkdownSafe.attributed`. CI가 리터럴을 검사한다.
+- 문구는 짧은 한국어, 존댓말 '~요'. 그라데이션 남발·이모지 장식·'곧 추가됩니다' 자리표시 금지.
 
-## 디자인 (Liquid Glass, iOS 27)
+## 스텔스 브라우저 · 영상 다운로드 (v3.0)
 
-- 유리(`glassEffect`, `.buttonStyle(.glass/.glassProminent)`, `GlassEffectContainer`)는 **떠 있는 컨트롤 층에만** 쓴다: 브라우저 도구 막대, 대기열 띠, 토스트, 화면 아래 행동 버튼. 내용(목록·달력·통계)에는 쓰지 않는다.
-- 내용은 기본 `List`/`Form`(insetGrouped), SF Symbols, 시스템 글꼴·색을 쓴다. 그라데이션 카드, 이모지 장식, '곧 추가됩니다' 자리표시 같은 AI 티 나는 요소 금지.
-- 탭 막대는 시스템 것(`Tab` API) + `.tabBarMinimizeBehavior(.onScrollDown)` (UI 테스트 중엔 `.never`).
-- 문구는 짧은 한국어, 존댓말 '~요'.
+- 열면 바로 Google. 아래 주소창(`AddressInput.resolve`: 주소 모양이면 이동, 아니면 Google 검색), 주소창을 누르면 즐겨찾기 빠른 그리드, ★로 지금 페이지 즐겨찾기.
+- 영상 감지 4중: ① `MediaSniffer.script`를 **모든 프레임**(`forMainFrameOnly: false`)에 문서 시작 때 주입(fetch·XHR·media src 세터·PerformanceObserver) ② `decidePolicyFor navigationResponse`의 Content-Type ③ 저장 버튼을 누르면 `__dfRescan`이 하위 프레임까지 Shadow DOM 재검색 ④ 후보 시트(형식·용량·해상도·HLS 화질 선택).
+- `RobustMediaDownloader` 4단계 폴백: 1 풀 헤더(쿠키·Referer·Origin·UA) URLSession → 2 HLS 직접 해석(`HLSPlaylist`, AES-128은 CommonCrypto, 조각 6개 병렬·3회 재시도, TS는 `TSRemuxer`로 MP4, 영상·소리 분리 재생목록은 합침) → 3 `AVAssetDownloadURLSession` → 4 브라우저 안 fetch(격리 스크립트 영역, 2MB Base64 조각 + 답장으로 흐름 조절, blob: 포함). 단계와 HTTP 코드를 진행 화면에 보여 준다.
+  - **DRM(SAMPLE-AES, skd://, KEYFORMAT이 identity가 아님)은 저장하지 않는다.** 우회 코드 넣지 말 것.
+- VPN: `VPNDirectoryService`가 VPN Gate 공개 API CSV를 읽어 추천 점수(속도 50%·핑 30%·접속자 20%, Ping>0·10Mbps 초과만) TOP 5, `NWConnection` 3초 TCP 테스트, `.ovpn`을 공유 시트로 OpenVPN Connect에 넘김. 인앱 프록시는 사용자가 넣거나 붙여 넣은 목록만 테스트·적용한다 (공개 프록시 목록을 앱이 긁어 오지 않음).
+
+## APEX CONTROL v2.1 (`DropFill/Features/ApexControl/`, v3.0)
+
+- 침실 암실·파트너 실전·120fps 시각 훈련. **이 폴더 안에서는 소리·진동 API를 절대 쓰지 않는다** (AVAudio·CoreHaptics·Feedback Generator·sensoryFeedback — CI가 검사). 휴대용 진동·이어폰 훈련은 기존 `HapticTrainer`.
+- `Core/`: `ApexPhase`(12단계, 색·궤적·쉬운 소자막), `ProtocolPresets`(솔로 4 + 파트너 4), `HardcoreRule`(7개), `ApexSessionEngine`(코스 진행·끼어들기·규칙·AUTO-BRAKE/ZERO-DRIFT, 위상 누적기로 BPM이 바뀌어도 도형이 튀지 않음), `TrainingSessionRecord`·`CustomCourseModel`(SwiftData, 백업 포함).
+- `HandsFree/`: `TrueDepthHoverController`(깊이 8–25cm 손 → 0.8초 정지·좌우 스와이프, 제스처 간격 0.35초), `MattressCadenceMonitor`(100Hz 가속도 → 0.5–4Hz 주파수 분석), `GazeDwellController`(ARKit 얼굴 추적, 위쪽 모서리 1.5초). 호버와 시선은 같은 카메라라 동시에 못 쓴다. 판별 계산은 `HandsFreeMath.swift`(테스트 있음).
+  - 깊이 맵 방향(세로로 든 폰에서 센서 행 = 화면 가로)은 실기기에서 확인 전이라 '좌우 반대로' 설정을 뒀다.
+- `Rendering/`: `MotionGeometry.metal`([[stitchable]] `apexAura`·`apexBezel`, SwiftUI `colorEffect`) + `MotionStage`(TimelineView 120fps Canvas).
+- 비상 탈출: 화면 위 왼쪽·오른쪽 모서리를 두 손가락으로 동시에 5초. 세션 중 백그라운드·앱 전환기는 검게.
+- 시뮬레이터에는 TrueDepth·ARKit 얼굴 추적·실제 흔들림이 없어 CI는 계산·규칙·저장만 검사한다.
 
 ## 공개 저장소 주의
 
@@ -119,7 +125,6 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
   - 오디오 렌더 블록은 `nonisolated static`에서 만든다 (메인 액터 클로저를 오디오 스레드에서 부르면 Swift 6에서 죽음).
 - 모듈 4 (`DropFill/Features/LibidoSync/`): `LibidoStateEngine`(4단계: 감도 리셋 > 실전 피크 > 에너지 비축 > 자유), `OptimalSaveAnalyzer`(관계 컨디션 × 직전 비축 시간·7일 횟수, 샘플 5개 이상), `SoloLogEditorView`, `SoftLockGate`(비축·리셋 중 사이트·보관함 열기 전 쉬어 가기, 우회 가능).
 - 백업 (`DropFill/Features/Backup/`): `.vaultbak` = [버전 1B][Salt 16][Nonce 12][암호문][Tag 16], AES-GCM. 키는 **PBKDF2-SHA256 600,000회** (명세의 HKDF만으로는 비밀번호 대입에 약해서 바꿈). `BackupPayload`에 개인 탭 모델을 전부 넣고(영상 파일 제외), 새 모델을 만들면 여기에도 추가한다. 복원은 덮어쓰기 / UUID 병합.
-  - Google Drive: `drive.file` 범위만, PKCE + `ASWebAuthenticationSession`, 토큰·자동 백업 비밀번호는 키체인(`AfterFirstUnlockThisDeviceOnly`). 클라이언트 ID는 사용자가 설정에 넣는다(코드에 넣지 말 것).
 - Phase 3: `ShortsFeed`(세로 페이징 + AVPlayer 3칸 풀), `RhythmPacer`(마스터 클럭, 4가지 커브, 테두리 펄스·햅틱·이어폰 동기화, 플레이어·피드 위 HUD), `ChallengeDirector`(규칙 기반 미션, 연속 달성).
 - 테스트에서 `@MainActor` 타입의 정적 함수를 부르면 컴파일 오류가 난다. 순수 계산 함수는 `nonisolated static`으로 두거나 테스트를 `@MainActor`로.
 - 단위 테스트 창은 앱의 실제 `UIWindowScene`에 붙인다. iOS 27부터 장면 없는 `UIWindow(frame:)`은 배치되지 않아 웹뷰 크기가 0이 된다.

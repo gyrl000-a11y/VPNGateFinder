@@ -107,54 +107,52 @@ struct ChallengeCardView: View {
     private var completedDays: [Date] { logs.filter(\.completed).map(\.date) }
 
     var body: some View {
-        List {
-            Section {
-                if let c = challenge {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Label(c.category.title, systemImage: c.category.symbol)
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(.tint)
-                        Text(c.title).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
-                        if let p = c.preset {
-                            Text("페이스 메이커: \(p.title) — \(p.detail)").font(.footnote).foregroundStyle(.secondary)
-                        }
+        OLEDScroll {
+            if let c = challenge {
+                BentoCard(accent: AppTheme.neonViolet) {
+                    StatusPill(text: c.category.title, color: AppTheme.neonViolet, icon: c.category.symbol)
+                    Text(verbatim: c.title).font(.system(size: 20, weight: .bold)).foregroundStyle(AppTheme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let p = c.preset {
+                        MicroCaption("페이스 메이커: \(p.title) — \(p.detail)")
                     }
-                    .padding(.vertical, 6)
                 }
             }
 
-            Section {
-                LabeledContent("연속 달성", value: "\(SoloChallengeDirector.streak(completedDays))일")
-                ForEach(SoloChallenge.Category.allCases, id: \.self) { cat in
-                    LabeledContent(cat.title, value: "\(logs.filter { $0.completed && $0.category == cat.rawValue }.count)회")
+            BentoCard {
+                HStack {
+                    MetricRing(progress: min(1, Double(SoloChallengeDirector.streak(completedDays)) / 7),
+                               value: "\(SoloChallengeDirector.streak(completedDays))일", label: "연속 달성",
+                               color: AppTheme.neonViolet, size: 104)
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(SoloChallenge.Category.allCases, id: \.self) { cat in
+                            ValueRow(title: cat.title, value: "\(logs.filter { $0.completed && $0.category == cat.rawValue }.count)회")
+                        }
+                    }
                 }
-            } header: {
-                Text("기록")
+                MicroCaption("매일 한 번 미션을 끝내면 연속 기록이 이어져요. 7일이 한 바퀴예요.")
             }
 
             if !logs.isEmpty {
-                Section("최근") {
+                BentoCard {
+                    SectionHeaderRow("최근")
                     ForEach(logs.prefix(8)) { l in
                         HStack {
                             Image(systemName: l.completed ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(l.completed ? Color.green : Color.secondary)
-                            Text(l.title).font(.subheadline).lineLimit(2)
+                                .foregroundStyle(l.completed ? AppTheme.neonGreen : AppTheme.textTertiary)
+                            Text(verbatim: l.title).font(.system(size: 14)).foregroundStyle(AppTheme.textPrimary).lineLimit(2)
                         }
                     }
                 }
             }
         }
         .navigationTitle("오늘의 챌린지")
+        .navigationBarTitleDisplayMode(.inline)
         .safeAreaBar(edge: .bottom) {
-            GlassEffectContainer(spacing: 10) {
-                HStack(spacing: 10) {
-                    Button { reroll() } label: { Label("다시 뽑기", systemImage: "dice").frame(maxWidth: .infinity) }
-                        .buttonStyle(.glass)
-                    Button { start() } label: { Label("지금 시작", systemImage: "play.fill").frame(maxWidth: .infinity) }
-                        .buttonStyle(.glassProminent)
-                        .disabled(challenge == nil)
-                }
-                .controlSize(.large)
-                .font(.body.weight(.semibold))
+            HStack(spacing: 10) {
+                PrimaryActionButton(title: "다시 뽑기", icon: "dice", color: AppTheme.textPrimary, filled: false) { reroll() }
+                PrimaryActionButton(title: "지금 시작", icon: "play.fill", color: AppTheme.neonViolet) { start() }
+                    .disabled(challenge == nil)
             }
             .padding(.horizontal, 16).padding(.bottom, 6)
         }

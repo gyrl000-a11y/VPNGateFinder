@@ -83,6 +83,7 @@ struct VaultListView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
+        .background(AppTheme.bgBase)
         .searchable(text: $query, prompt: "제목·태그 검색")
         .navigationTitle("보관함")
         .toolbar {
@@ -128,28 +129,27 @@ struct VaultListView: View {
         .onDisappear { revealed = [] }
     }
 
+    /// 내려받기 진행: 지금 몇 단계인지와 실패 이유(HTTP 상태 코드)까지 보여 줌
     private var downloads: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("저장 중").font(.headline)
-                Spacer()
-                Button("정리") { downloader.clearFinished() }.font(.subheadline)
+        BentoCard(accent: AppTheme.neonViolet) {
+            SectionHeaderRow(title: "저장 중", term: "HLS") {
+                Button("정리") { downloader.clearFinished() }.font(.system(size: 14, weight: .semibold))
             }
             ForEach(downloader.jobs) { j in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(j.title).font(.subheadline).lineLimit(1)
+                    Text(verbatim: j.title).font(AppTheme.label).foregroundStyle(AppTheme.textPrimary).lineLimit(1)
                     if let f = j.failed {
-                        Text(f).font(.caption).foregroundStyle(.red)
+                        MicroCaption(f, color: AppTheme.neonCrimson)
+                            .textSelection(.enabled)
                     } else if j.done {
-                        Label("완료", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(.green)
+                        StatusPill(text: "완료", color: AppTheme.neonGreen, icon: "checkmark")
                     } else {
-                        ProgressView(value: j.progress)
+                        ProgressView(value: j.progress).tint(AppTheme.neonViolet)
+                        MicroCaption(j.stage)
                     }
                 }
             }
         }
-        .padding(14)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var tagChips: some View {

@@ -56,38 +56,49 @@ struct CycleDashboardView: View {
 
     var body: some View {
         let s = stats
-        List {
-            Section {
-                TodaySummary(periods: periods, stats: s)
-            }
+        OLEDScroll {
+            TodaySummary(periods: periods, stats: s)
 
-            Section {
+            BentoCard {
                 MonthCalendarView(month: $month, periods: periods, stats: s,
                                   intimacy: Set(logs.filter(\.hadIntimacy).map { CycleCalculator.calendar.startOfDay(for: $0.date) }),
                                   pms: Set(logs.filter { $0.pmsSeverity > 0 }.map { CycleCalculator.calendar.startOfDay(for: $0.date) })) {
                     logDay = PickedDay(date: $0)
                 }
-            } footer: {
                 PhaseLegend()
             }
 
             if !records.isEmpty {
-                Section("통계") {
-                    LabeledContent("평균 주기", value: "\(s.avgCycle)일")
-                    LabeledContent("주기 범위", value: s.sampleCount == 0 ? "—" : "\(s.minCycle)–\(s.maxCycle)일")
-                    LabeledContent("변동폭 (표준편차)", value: String(format: "%.1f일", s.stdDev))
-                    LabeledContent("평균 생리 기간", value: "\(s.avgPeriodLength)일")
-                    LabeledContent("계산에 쓴 주기", value: "\(s.sampleCount)개" + (s.excludedCount > 0 ? " · 이상치 \(s.excludedCount)개 제외" : ""))
+                BentoCard {
+                    SectionHeaderRow("통계")
+                    ValueRow(title: "평균 주기", value: "\(s.avgCycle)일")
+                    Hairline()
+                    ValueRow(title: "주기 범위", value: s.sampleCount == 0 ? "—" : "\(s.minCycle)–\(s.maxCycle)일")
+                    Hairline()
+                    HStack(spacing: 4) {
+                        ValueRow(title: "변동폭 (표준편차)", value: String(format: "%.1f일", s.stdDev),
+                                 caption: PlainLanguageGuide.entry("표준편차")?.easy)
+                        InfoTooltipButton(term: "표준편차")
+                    }
+                    Hairline()
+                    ValueRow(title: "평균 생리 기간", value: "\(s.avgPeriodLength)일")
+                    Hairline()
+                    ValueRow(title: "계산에 쓴 주기", value: "\(s.sampleCount)개" + (s.excludedCount > 0 ? " · 이상치 \(s.excludedCount)개 제외" : ""))
                     if !s.withheld {
-                        LabeledContent("가임기", value: "\(s.fertileStart)–\(s.fertileEnd)일째")
-                        LabeledContent("PMS 예상", value: "\(s.pmsStart)–\(s.pmsEnd)일째")
+                        Hairline()
+                        ValueRow(title: "가임기", value: "\(s.fertileStart)–\(s.fertileEnd)일째",
+                                 caption: PlainLanguageGuide.entry("가임기")?.easy, valueColor: AppTheme.neonCrimson)
+                        Hairline()
+                        ValueRow(title: "PMS 예상", value: "\(s.pmsStart)–\(s.pmsEnd)일째",
+                                 caption: PlainLanguageGuide.entry("PMS")?.easy, valueColor: AppTheme.neonAmber)
                     }
                 }
             }
 
-            Section("기록") {
+            BentoCard {
+                SectionHeaderRow("기록")
                 if records.isEmpty {
-                    Text("아직 기록이 없어요.").foregroundStyle(.secondary)
+                    MicroCaption("아직 기록이 없어요.")
                 }
                 ForEach(Array(records.enumerated()), id: \.element.id) { i, r in
                     Button { draft = RecordDraft(r) } label: {
@@ -95,20 +106,19 @@ struct CycleDashboardView: View {
                                   ? CycleCalculator.days(from: records[i + 1].startDate, to: r.startDate) : nil)
                     }
                     .buttonStyle(.plain)
+                    .contextMenu {
+                        Button("기록 지우기", systemImage: "trash", role: .destructive) { ctx.delete(r); try? ctx.save() }
+                    }
+                    if i < records.count - 1 { Hairline() }
                 }
-                .onDelete { idx in
-                    for i in idx { ctx.delete(records[i]) }
-                    try? ctx.save()
-                }
+                if !records.isEmpty { MicroCaption("기록을 길게 누르면 지울 수 있어요.", color: AppTheme.textTertiary) }
             }
 
-            Section {
-            } footer: {
-                Text("생리 시작·종료일만으로 계산하는 캘린더 방식이에요. 배란일은 주기마다 달라질 수 있어서 피임을 100% 보장하지 않는 참고 지표예요. 기록이 쌓일수록 신뢰도가 올라가요.")
-            }
+            MicroCaption("생리 시작·종료일만으로 계산하는 캘린더 방식이에요. 배란일은 주기마다 달라질 수 있어서 피임을 100% 보장하지 않는 참고 지표예요. 기록이 쌓일수록 신뢰도가 올라가요.",
+                         color: AppTheme.textTertiary)
         }
-        .listStyle(.insetGrouped)
         .navigationTitle("주기 레이더")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
@@ -134,31 +144,18 @@ struct CycleDashboardView: View {
     }
 
     private var actionBar: some View {
-        GlassEffectContainer(spacing: 10) {
-            HStack(spacing: 10) {
-                if let open = openRecord {
-                    Button {
-                        open.endDate = CycleCalculator.calendar.startOfDay(for: Date())
-                        try? ctx.save()
-                    } label: {
-                        Label("생리 끝", systemImage: "drop.halffull").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .tint(.pink)
-                } else {
-                    Button { draft = RecordDraft(nil) } label: {
-                        Label("생리 시작", systemImage: "drop.fill").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .tint(.pink)
+        HStack(spacing: 10) {
+            if let open = openRecord {
+                PrimaryActionButton(title: "생리 끝", icon: "drop.halffull", color: AppTheme.neonPink) {
+                    open.endDate = CycleCalculator.calendar.startOfDay(for: Date())
+                    try? ctx.save()
                 }
-                Button { logDay = PickedDay(date: Date()) } label: {
-                    Label("오늘 기록", systemImage: "square.and.pencil").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glass)
+            } else {
+                PrimaryActionButton(title: "생리 시작", icon: "drop.fill", color: AppTheme.neonPink) { draft = RecordDraft(nil) }
             }
-            .controlSize(.large)
-            .font(.body.weight(.semibold))
+            PrimaryActionButton(title: "오늘 기록", icon: "square.and.pencil", color: AppTheme.textPrimary, filled: false) {
+                logDay = PickedDay(date: Date())
+            }
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 6)
@@ -201,74 +198,80 @@ private struct TodaySummary: View {
     var body: some View {
         let today = Date()
         if periods.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("첫 기록을 기다리는 중").font(.title3.weight(.semibold))
-                Text("아래 ‘생리 시작’으로 시작일을 적으면 오늘이 주기 며칠째인지, 다음 예정일과 구간을 계산해요.")
-                    .font(.subheadline).foregroundStyle(.secondary)
+            BentoCard {
+                SectionHeaderRow("첫 기록을 기다리는 중")
+                MicroCaption("아래 '생리 시작'으로 시작일을 적으면 오늘이 주기 며칠째인지, 다음 예정일과 구간을 계산해요.")
             }
-            .padding(.vertical, 6)
         } else if let info = CycleCalculator.info(for: today, periods: periods, stats: stats, today: today) {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("주기").font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                        Text("\(info.day)일째")
-                            .font(.system(size: 40, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                    }
-                    Spacer()
-                    PhaseBadge(phase: info.phase)
-                }
-                if let next = CycleCalculator.nextPeriodStart(periods: periods, stats: stats) {
-                    let left = CycleCalculator.days(from: today, to: next)
-                    Label(left > 0 ? "다음 생리 예정 \(md(next)) · \(left)일 남음"
-                          : left == 0 ? "오늘이 생리 예정일" : "예정일이 \(-left)일 지났어요",
-                          systemImage: "calendar")
-                        .font(.subheadline)
-                        .foregroundStyle(left < 0 ? Color.orange : .secondary)
-                }
-                if info.isPMS {
-                    Label("PMS 예상 구간", systemImage: "cloud.drizzle")
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.purple)
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                    Gauge(value: Double(stats.confidence), in: 0...100) {
-                        Text("신뢰도")
-                    } currentValueLabel: {
-                        Text("\(stats.confidence)%")
-                    }
-                    .gaugeStyle(.accessoryLinearCapacity)
-                    .tint(stats.confidence >= 70 ? .green : stats.confidence >= 40 ? .yellow : .gray)
-                    HStack {
-                        Text("신뢰도").font(.caption).foregroundStyle(.secondary)
-                        Spacer()
-                        Text("\(stats.confidence)%").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            let next = CycleCalculator.nextPeriodStart(periods: periods, stats: stats)
+            let left = next.map { CycleCalculator.days(from: today, to: $0) }
+            BentoCard(accent: info.phase.neon) {
+                HStack(alignment: .center, spacing: 18) {
+                    MetricRing(progress: Double(info.day) / Double(max(stats.avgCycle, 1)),
+                               value: "\(info.day)일째", label: "주기", color: info.phase.neon, size: 124)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 4) {
+                            StatusPill(text: info.phase.title, color: info.phase.neon, dot: true)
+                            if let term = info.phase.glossaryTerm { InfoTooltipButton(term: term) }
+                        }
+                        if let next, let left {
+                            Text(verbatim: left > 0 ? "다음 생리 \(md(next)) · D-\(left)"
+                                 : left == 0 ? "오늘이 생리 예정일" : "예정일이 \(-left)일 지났어요")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(left < 0 ? AppTheme.neonAmber : AppTheme.textPrimary)
+                        }
+                        if info.isPMS {
+                            StatusPill(text: "PMS 예상 구간", color: AppTheme.neonAmber, icon: "cloud.drizzle")
+                        }
+                        HStack(spacing: 4) {
+                            Text(verbatim: "신뢰도 \(stats.confidence)%").font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(stats.confidence >= 70 ? AppTheme.neonGreen
+                                                 : stats.confidence >= 40 ? AppTheme.neonAmber : AppTheme.textTertiary)
+                            InfoTooltipButton(term: "신뢰도")
+                        }
+                        GeometryReader { g in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Color.white.opacity(0.08))
+                                Capsule().fill(stats.confidence >= 70 ? AppTheme.neonGreen : AppTheme.neonAmber)
+                                    .frame(width: g.size.width * Double(stats.confidence) / 100)
+                            }
+                        }
+                        .frame(height: 6)
                     }
                 }
+                MicroCaption(info.phase.easyCaption)
                 if stats.withheld {
-                    Text(stats.sampleCount < 3
-                         ? "데이터 부족 — 안전일 판정 보류. 주기를 3번 이상 기록하면 구간을 계산해요."
-                         : "주기 변동이 커서(±\(String(format: "%.1f", stats.stdDev))일) 판정을 보류해요.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    MicroCaption(stats.sampleCount < 3
+                                 ? "데이터 부족 — 안전일 판정 보류. 주기를 3번 이상 기록하면 구간을 계산해요."
+                                 : "주기 변동이 커서(±\(String(format: "%.1f", stats.stdDev))일) 판정을 보류해요.",
+                                 color: AppTheme.neonAmber)
                 }
             }
-            .padding(.vertical, 6)
         }
     }
 }
 
-private struct PhaseBadge: View {
-    let phase: CyclePhase
-    var body: some View {
-        HStack(spacing: 6) {
-            Circle().fill(phase.color).frame(width: 9, height: 9)
-            Text(phase.title).font(.subheadline.weight(.semibold))
+extension CyclePhase {
+    /// 미니 사전 항목 이름
+    var glossaryTerm: String? {
+        switch self {
+        case .lutealLow: return "황체기"
+        case .follicularCaution: return "난포기"
+        case .fertile: return "가임기"
+        default: return nil
         }
-        .padding(.horizontal, 11).padding(.vertical, 6)
-        .background(phase.color.opacity(0.14), in: Capsule())
-        .accessibilityElement(children: .combine)
+    }
+
+    /// 지금 구간을 쉬운 말로
+    var easyCaption: String {
+        switch self {
+        case .period: return "생리 중이에요."
+        case .follicularCaution: return "생리가 끝난 직후지만 배란이 앞당겨질 수 있어 주의가 필요한 시기예요."
+        case .fertile: return "배란일 앞뒤로 임신 가능성이 가장 높은 며칠이에요."
+        case .lutealLow: return "배란이 끝난 뒤 생리 직전 구간으로, 임신 가능성이 가장 낮은 시기예요."
+        case .overdue: return "예정일이 지났어요. 시작하면 바로 기록해 주세요."
+        case .unknown: return "기록이 더 쌓이면 구간을 계산해요."
+        }
     }
 }
 
@@ -279,14 +282,14 @@ private struct PhaseLegend: View {
             HStack(spacing: 12) {
                 ForEach(items, id: \.self) { p in
                     HStack(spacing: 4) {
-                        Circle().fill(p.color.opacity(0.6)).frame(width: 7, height: 7)
-                        Text(p.title)
+                        Circle().fill(p.neon.opacity(0.8)).frame(width: 7, height: 7)
+                        Text(verbatim: p.title).foregroundStyle(AppTheme.textSecondary)
                     }
                 }
             }
-            Text("점선은 예상 · 아래 점: 관계(검정), PMS 기록(보라) · 날짜를 누르면 그날 기록")
+            MicroCaption("점선은 예상 · 아래 점: 관계(흰색), PMS 기록(주황) · 날짜를 누르면 그날 기록", color: AppTheme.textTertiary)
         }
-        .font(.caption2)
+        .font(.system(size: 11))
     }
 }
 
@@ -373,22 +376,22 @@ private struct DayCell: View {
                 .font(.callout.monospacedDigit())
                 .fontWeight(isToday ? .bold : .regular)
             HStack(spacing: 3) {
-                Circle().fill(intimacy ? Color.primary : .clear).frame(width: 4, height: 4)
-                Circle().fill(pms ? Color.purple : .clear).frame(width: 4, height: 4)
+                Circle().fill(intimacy ? AppTheme.textPrimary : .clear).frame(width: 4, height: 4)
+                Circle().fill(pms ? AppTheme.neonAmber : .clear).frame(width: 4, height: 4)
             }
         }
         .frame(maxWidth: .infinity, minHeight: 42)
         .background {
             if phase.paints {
                 if predicted {
-                    shape.strokeBorder(phase.color.opacity(0.55), style: StrokeStyle(lineWidth: 1.2, dash: [3, 3]))
+                    shape.strokeBorder(phase.neon.opacity(0.55), style: StrokeStyle(lineWidth: 1.2, dash: [3, 3]))
                 } else {
-                    shape.fill(phase.color.opacity(0.22))
+                    shape.fill(phase.neon.opacity(0.22))
                 }
             }
         }
         .overlay {
-            if isToday { shape.strokeBorder(Color.primary, lineWidth: 1.5) }
+            if isToday { shape.strokeBorder(AppTheme.textPrimary, lineWidth: 1.5) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(md(date)), \(phase.title)\(predicted ? " 예상" : "")\(intimacy ? ", 관계" : "")")
@@ -450,15 +453,21 @@ private struct RecordSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                DatePicker("시작일", selection: $draft.start, in: ...Date(), displayedComponents: .date)
-                Toggle("끝난 날 기록", isOn: $draft.hasEnd.animation())
-                if draft.hasEnd {
-                    DatePicker("끝난 날", selection: $draft.end, in: draft.start...max(draft.start, Date()),
-                               displayedComponents: .date)
+            OLEDScroll {
+                BentoCard {
+                    DatePicker("시작일", selection: $draft.start, in: ...Date(), displayedComponents: .date)
+                        .foregroundStyle(AppTheme.textPrimary)
+                    Hairline()
+                    ToggleRow(title: "끝난 날 기록", isOn: $draft.hasEnd.animation(), tint: AppTheme.neonPink)
+                    if draft.hasEnd {
+                        DatePicker("끝난 날", selection: $draft.end, in: draft.start...max(draft.start, Date()),
+                                   displayedComponents: .date)
+                            .foregroundStyle(AppTheme.textPrimary)
+                    }
                 }
-                Section("메모") {
-                    TextField("선택", text: $draft.note, axis: .vertical)
+                BentoCard {
+                    SectionHeaderRow("메모")
+                    FieldBox(placeholder: "선택", text: $draft.note)
                 }
             }
             .navigationTitle(draft.record == nil ? "생리 시작" : "기록 수정")
@@ -471,6 +480,7 @@ private struct RecordSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationBackground(AppTheme.bgBase)
     }
 }
 
@@ -485,24 +495,25 @@ private struct DayLogSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Toggle("관계", isOn: $intimacy)
-                Picker("PMS", selection: $pms) {
-                    Text("없음").tag(0)
-                    Text("약함").tag(1)
-                    Text("중간").tag(2)
-                    Text("심함").tag(3)
+            OLEDScroll {
+                BentoCard {
+                    ToggleRow(title: "관계", isOn: $intimacy, tint: AppTheme.neonPink)
+                    Hairline()
+                    HStack(spacing: 4) {
+                        Text(verbatim: "PMS").font(AppTheme.label).foregroundStyle(AppTheme.textPrimary)
+                        InfoTooltipButton(term: "PMS")
+                    }
+                    ChipPicker(options: [0, 1, 2, 3], selection: $pms,
+                               title: { ["없음", "약함", "중간", "심함"][$0] }, color: AppTheme.neonAmber)
                 }
-                .pickerStyle(.segmented)
-                Section("메모") {
-                    TextField("선택", text: $memo, axis: .vertical)
+                BentoCard {
+                    SectionHeaderRow("메모")
+                    FieldBox(placeholder: "선택", text: $memo)
                 }
                 if existing != nil {
-                    Section {
-                        Button("이 날 기록 지우기", role: .destructive) {
-                            if let e = existing { ctx.delete(e); try? ctx.save() }
-                            dismiss()
-                        }
+                    PrimaryActionButton(title: "이 날 기록 지우기", icon: "trash", color: AppTheme.neonCrimson, filled: false) {
+                        if let e = existing { ctx.delete(e); try? ctx.save() }
+                        dismiss()
                     }
                 }
             }
@@ -520,7 +531,8 @@ private struct DayLogSheet: View {
                 memo = existing?.memo ?? ""
             }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
+        .presentationBackground(AppTheme.bgBase)
     }
 
     private func save() {
@@ -544,29 +556,31 @@ private struct CycleSettingsSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Stepper("기본 주기 \(settings.defaultCycleLength)일", value: $settings.defaultCycleLength, in: 21...45)
-                    Stepper("기본 생리 기간 \(settings.defaultPeriodLength)일", value: $settings.defaultPeriodLength, in: 2...10)
-                } footer: {
-                    Text("기록이 부족할 때만 써요. 기록이 쌓이면 실제 평균으로 계산해요.")
+            OLEDScroll {
+                BentoCard {
+                    StepperRow(title: "기본 주기", value: $settings.defaultCycleLength, range: 21...45, unit: "일")
+                    Hairline()
+                    StepperRow(title: "기본 생리 기간", value: $settings.defaultPeriodLength, range: 2...10, unit: "일")
+                    MicroCaption("기록이 부족할 때만 써요. 기록이 쌓이면 실제 평균으로 계산해요.")
                 }
-                Section {
-                    Toggle("21~45일 밖의 주기 제외", isOn: $settings.excludeOutliers)
-                } footer: {
-                    Text(stats.excludedCount > 0
-                         ? "지금 \(stats.excludedCount)개를 이상치로 보고 계산에서 빼고 있어요. 기록을 빠뜨려서 생긴 긴 주기일 수 있어요."
-                         : "기록을 빠뜨려서 생긴 비정상적으로 짧거나 긴 주기를 계산에서 빼요.")
+                BentoCard {
+                    ToggleRow(title: "21–45일 밖의 주기 제외",
+                              caption: stats.excludedCount > 0
+                                ? "지금 \(stats.excludedCount)개를 이상치로 보고 계산에서 빼고 있어요. 기록을 빠뜨려서 생긴 긴 주기일 수 있어요."
+                                : "기록을 빠뜨려서 생긴 비정상적으로 짧거나 긴 주기를 계산에서 빼요.",
+                              isOn: $settings.excludeOutliers, tint: AppTheme.neonPink)
                 }
-                Section {
-                    Toggle("전환일 알림", isOn: $settings.notificationsEnabled)
+                BentoCard {
+                    ToggleRow(title: "전환일 알림", isOn: $settings.notificationsEnabled, tint: AppTheme.neonPink)
                     if settings.notificationsEnabled {
-                        Stepper(settings.pmsAlertDaysBefore == 0 ? "PMS 알림: 시작일"
-                                : "PMS 알림: \(settings.pmsAlertDaysBefore)일 전",
-                                value: $settings.pmsAlertDaysBefore, in: 0...5)
+                        Hairline()
+                        StepperRow(title: "PMS 알림",
+                                   caption: settings.pmsAlertDaysBefore == 0 ? "시작일에 알려요" : "\(settings.pmsAlertDaysBefore)일 전에 알려요",
+                                   value: $settings.pmsAlertDaysBefore, range: 0...5, unit: "일 전")
                     }
-                } footer: {
-                    Text("오전 9시에 알려요: 가임기 고위험 구간 시작, 황체기 저위험 구간 진입, PMS D-\(settings.pmsAlertDaysBefore) 주의, 예상 생리 시작일 D-1. 판정 보류 중에는 가임·저위험 알림을 보내지 않아요.\n\n잠금화면 프라이버시 보호를 위해 iOS 설정 → 알림 → 미리보기 표시를 '잠금 해제 시'로 설정하세요.")
+                    MicroCaption("오전 9시에 알려요: 가임기 고위험 구간 시작, 황체기 저위험 구간 진입, PMS D-\(settings.pmsAlertDaysBefore) 주의, 예상 생리 시작일 D-1. 판정 보류 중에는 가임·저위험 알림을 보내지 않아요.")
+                    MicroCaption("잠금화면 프라이버시 보호를 위해 iOS 설정 → 알림 → 미리보기 표시를 '잠금 해제 시'로 설정하세요.",
+                                 color: AppTheme.textTertiary)
                 }
             }
             .navigationTitle("주기 설정")
@@ -576,6 +590,7 @@ private struct CycleSettingsSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationBackground(AppTheme.bgBase)
     }
 }
 
