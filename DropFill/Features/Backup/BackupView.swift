@@ -29,7 +29,9 @@ struct BackupView: View {
     private static let lastKey = "lastLocalBackup"
     static func lastBackupDate() -> Date? { UserDefaults.standard.object(forKey: lastKey) as? Date }
 
-    private var passwordOK: Bool { password.count >= 8 && password == password2 }
+    @State private var reveal = false
+    static let minLength = 6
+    private var passwordOK: Bool { password.count >= Self.minLength && password == password2 }
 
     var body: some View {
         OLEDScroll {
@@ -39,14 +41,17 @@ struct BackupView: View {
                                color: last == nil ? AppTheme.neonAmber : AppTheme.neonGreen)
                 }
                 MicroCaption("주기·사이트·구간·히트맵·트레이너·컨디션·APEX 기록과 설정을 암호화해 파일 하나로 만들어요. 영상 파일은 빠져서 보통 1MB 미만이에요.")
-                SecureField("백업 비밀번호 (8자 이상)", text: $password)
-                    .textContentType(.newPassword)
-                    .padding(12).background(AppTheme.bgElevated2, in: .rect(cornerRadius: 12))
-                SecureField("한 번 더", text: $password2)
-                    .textContentType(.newPassword)
-                    .padding(12).background(AppTheme.bgElevated2, in: .rect(cornerRadius: 12))
-                if !password2.isEmpty && password != password2 {
-                    MicroCaption("두 비밀번호가 달라요.", color: AppTheme.neonCrimson)
+                PasswordBox(placeholder: "백업 비밀번호 (\(Self.minLength)자 이상)", text: $password, reveal: $reveal)
+                PasswordBox(placeholder: "한 번 더", text: $password2, reveal: $reveal)
+                // 버튼이 왜 꺼져 있는지 바로 보이게
+                if password.isEmpty {
+                    MicroCaption("비밀번호를 정하면 버튼이 켜져요.")
+                } else if password.count < Self.minLength {
+                    MicroCaption("\(Self.minLength)자 이상이어야 해요 (지금 \(password.count)자).", color: AppTheme.neonAmber)
+                } else if password != password2 {
+                    MicroCaption(password2.isEmpty ? "아래 칸에 한 번 더 입력해 주세요." : "두 비밀번호가 달라요.", color: AppTheme.neonCrimson)
+                } else {
+                    MicroCaption("두 비밀번호가 같아요.", color: AppTheme.neonGreen)
                 }
                 PrimaryActionButton(title: working ? "만드는 중…" : "백업 파일 만들기", icon: "lock.doc", busy: working) { makeLocal() }
                     .disabled(!passwordOK || working)
@@ -98,8 +103,7 @@ struct BackupView: View {
             OLEDScroll {
                 BentoCard {
                     SectionHeaderRow("비밀번호")
-                    SecureField("백업 비밀번호", text: $restorePassword)
-                        .padding(12).background(AppTheme.bgElevated2, in: .rect(cornerRadius: 12))
+                    PasswordBox(placeholder: "백업 비밀번호", text: $restorePassword, reveal: $reveal)
                 }
                 BentoCard {
                     SectionHeaderRow("복원 방식", term: "UUID 병합")
@@ -156,5 +160,38 @@ struct BackupView: View {
                 message = "백업 실패: \(error.localizedDescription)"
             }
         }
+    }
+}
+
+/// 비밀번호 칸: 글자가 잘 보이고(흰 점), 눈 버튼으로 확인 가능.
+/// iOS '강력한 암호' 자동 제안(newPassword)은 사이드로드 앱에서 입력을 가로채는 일이 있어 쓰지 않음
+struct PasswordBox: View {
+    let placeholder: String
+    @Binding var text: String
+    @Binding var reveal: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Group {
+                if reveal {
+                    TextField("", text: $text, prompt: Text(verbatim: placeholder).foregroundStyle(AppTheme.textTertiary))
+                } else {
+                    SecureField("", text: $text, prompt: Text(verbatim: placeholder).foregroundStyle(AppTheme.textTertiary))
+                }
+            }
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .textContentType(.oneTimeCode)
+            .foregroundStyle(AppTheme.textPrimary)
+            .font(.system(size: 16, weight: .medium))
+            Button { reveal.toggle() } label: {
+                Image(systemName: reveal ? "eye.slash" : "eye").foregroundStyle(AppTheme.textSecondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(reveal ? "비밀번호 가리기" : "비밀번호 보기")
+        }
+        .padding(12)
+        .background(AppTheme.bgElevated2, in: .rect(cornerRadius: 12))
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(AppTheme.borderHairline, lineWidth: 1) }
     }
 }

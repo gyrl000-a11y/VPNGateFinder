@@ -30,6 +30,29 @@ struct SoloChallenge: Equatable {
     var minRating: Int
 }
 
+/// 리듬 미션에서 같이 틀 영상
+enum ChallengeMedia: String, CaseIterable, Hashable {
+    case shuffle, random, highlight, feed, off
+    var title: String {
+        switch self {
+        case .shuffle: return "무작위"
+        case .random: return "랜덤 영상"
+        case .highlight: return "하이라이트 릴"
+        case .feed: return "세로 피드"
+        case .off: return "영상 없이"
+        }
+    }
+    var caption: String {
+        switch self {
+        case .shuffle: return "미션을 뽑을 때마다 랜덤 영상·하이라이트 릴·세로 피드 중 하나를 골라요."
+        case .random: return "보관함 영상 하나를 무작위로 틀고 페이스 메이커 빛을 겹쳐요."
+        case .highlight: return "저장한 구간과 많이 본 구간만 이어서 틀어요. 없으면 랜덤 영상으로 바뀌어요."
+        case .feed: return "세로로 넘기는 하이라이트 피드에서 미션을 해요."
+        case .off: return "영상 없이 진동·이어폰 페이스 메이커만으로 해요."
+        }
+    }
+}
+
 /// 로컬 데이터(태그·별점·컨디션 상태)만으로 규칙 기반 미션을 만든다
 enum SoloChallengeDirector {
     struct Context {
@@ -103,8 +126,16 @@ struct ChallengeCardView: View {
     @State private var challenge: SoloChallenge?
     @State private var running: SoloChallenge?
     @State private var currentLog: ChallengeSessionLog?
+    @Query private var heatmaps: [MediaWatchHeatmap]
+    /// 영상 OFF가 아닌 미션에서 보관함 영상을 같이 틀지
+    @AppStorage("challenge.media") private var mediaRaw = ChallengeMedia.shuffle.rawValue
+    @State private var rolledMedia: ChallengeMedia = .random
 
     private var completedDays: [Date] { logs.filter(\.completed).map(\.date) }
+    private var mediaChoice: ChallengeMedia { ChallengeMedia(rawValue: mediaRaw) ?? .shuffle }
+    /// 영상 OFF(감각 리셋)가 아니고 보관함에 영상이 있으면 영상 옵션을 보여 줌
+    private var videoAllowed: Bool { challenge.map { $0.category == .rhythmControl } == true && !media.isEmpty }
+    private var effectiveMedia: ChallengeMedia { mediaChoice == .shuffle ? rolledMedia : mediaChoice }
 
     var body: some View {
         OLEDScroll {
@@ -116,6 +147,18 @@ struct ChallengeCardView: View {
                     if let p = c.preset {
                         MicroCaption("페이스 메이커: \(p.title) — \(p.detail)")
                     }
+                    if videoAllowed {
+                        StatusPill(text: "영상: " + effectiveMedia.title, color: AppTheme.neonAmber, icon: "play.rectangle")
+                    }
+                }
+            }
+
+            if videoAllowed {
+                BentoCard {
+                    SectionHeaderRow("영상과 함께")
+                    ChipPicker(options: ChallengeMedia.allCases, selection: Binding(get: { mediaChoice }, set: { mediaRaw = $0.rawValue; reroll() }),
+                               title: { $0.title }, color: AppTheme.neonAmber)
+                    MicroCaption(mediaChoice.caption)
                 }
             }
 
@@ -174,12 +217,35 @@ struct ChallengeCardView: View {
             HighlightShortsFeedView(filter: c.tag.map { HighlightShortsFeedView.Filter.tag($0) }
                                         ?? (c.minRating >= 4 ? HighlightShortsFeedView.Filter.topRated : .all),
                                     pacerPreset: c.preset, goal: (c.minutes, c.stops)) { done in finish(done) }
+        case .rhythmControl where videoAllowed && effectiveMedia != .off:
+            videoRunner(c)
         case .rhythmControl, .sensoryReset:
             RhythmPacerStandaloneView(preset: c.preset ?? .waveInterval, minutes: c.minutes) { done in finish(done) }
         }
     }
 
+    /// 리듬 미션 + 보관함 영상 (랜덤 영상 / 하이라이트 릴 / 세로 피드)
+    @ViewBuilder
+    private func videoRunner(_ c: SoloChallenge) -> some View {
+        let highlights = HighlightSource.build(items: media, clips: clips, heatmaps: heatmaps)
+        switch effectiveMedia {
+        case .feed where !highlights.isEmpty:
+            HighlightShortsFeedView(filter: .all, pacerPreset: c.preset ?? .waveInterval, goal: (c.minutes, 0)) { done in finish(done) }
+        case .highlight where !highlights.isEmpty:
+            ABLoopPlayerView(mode: .reel(HighlightSource.weightedOrder(highlights)), context: ctx,
+                             pacerPreset: c.preset ?? .waveInterval, pacerMinutes: c.minutes) { done in finish(done) }
+        default:
+            if let item = media.randomElement() {
+                ABLoopPlayerView(mode: .single(item), context: ctx,
+                                 pacerPreset: c.preset ?? .waveInterval, pacerMinutes: c.minutes) { done in finish(done) }
+            }
+        }
+    }
+
     private func reroll() {
+        // '무작위'면 미션마다 영상 방식도 섞음 (하이라이트가 없으면 랜덤 영상)
+        let hasHighlights = !clips.isEmpty || heatmaps.contains { $0.buckets.contains { $0 > 0 } }
+        rolledMedia = (hasHighlights ? [.random, .highlight, .feed] : [ChallengeMedia.random]).randomElement() ?? .random
         var tagLast: [String: Date?] = [:]
         for m in media {
             for t in m.tags {

@@ -91,9 +91,12 @@ final class ABPlayerModel: ObservableObject {
 
     // MARK: 열기
 
+    @ObservationIgnored private var currentURL: URL?
+
     private func open(_ url: URL, mediaID id: UUID, title t: String, at start: Double = 0) {
         saveHeatmap()
         mediaID = id
+        currentURL = url
         title = t
         lastBucket = -1
         peakIndex = 0
@@ -139,10 +142,22 @@ final class ABPlayerModel: ObservableObject {
     func pause() { player.pause(); isPlaying = false }
     func toggle() { isPlaying ? pause() : play() }
 
+    /// 길게 눌렀을 때 배속 (2배는 너무 빨라서 1.5배)
+    static let boostRate: Double = 1.5
+
     private func applyRate() {
         guard isPlaying || player.rate > 0 else { return }
-        player.rate = boost ? 2.0 : 1.0
+        player.rate = boost ? Float(Self.boostRate) : 1.0
     }
+
+    /// 지금 재생 중인 영상 파일과 id (페이스 메이커 음악 BPM 분석용)
+    var currentMediaFile: (id: UUID, url: URL)? {
+        guard let id = mediaID, let url = currentURL else { return nil }
+        return (id, url)
+    }
+
+    /// 화면 갱신 없이 읽는 정확한 재생 위치
+    var exactPlaybackTime: Double { exactTime }
 
     func skip(_ delta: Double) { seek(exactTime + delta) }
 

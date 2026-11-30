@@ -54,7 +54,7 @@ final class ShortsPlayerPool: ObservableObject {
     private(set) var current = 0
     var loopClip = true
     var muted = false { didSet { slots.values.forEach { $0.isMuted = muted } } }
-    var boost = false { didSet { if let p = slots[current], p.rate > 0 { p.rate = boost ? 2 : 1 } } }
+    var boost = false { didSet { if let p = slots[current], p.rate > 0 { p.rate = boost ? Float(ABPlayerModel.boostRate) : 1 } } }
     private(set) var paused = false
     @ObservationIgnored var onAdvance: (() -> Void)?
     /// 현재 칸 기준으로 미리 준비해 둘 앞뒤 칸 수
@@ -80,7 +80,7 @@ final class ShortsPlayerPool: ObservableObject {
         if let p = slots[i] {
             let c = items[i]
             p.seek(to: CMTime(seconds: c.start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-            if !paused { p.play(); p.rate = boost ? 2 : 1 }
+            if !paused { p.play(); p.rate = boost ? Float(ABPlayerModel.boostRate) : 1 }
         }
     }
 
@@ -122,7 +122,7 @@ final class ShortsPlayerPool: ObservableObject {
     }
 
     func pause() { paused = true; slots[current]?.pause() }
-    func resume() { paused = false; slots[current]?.play(); if boost { slots[current]?.rate = 2 } }
+    func resume() { paused = false; slots[current]?.play(); if boost { slots[current]?.rate = Float(ABPlayerModel.boostRate) } }
 
     func tearDown() { for k in Array(slots.keys) { release(k) } }
 }
@@ -217,7 +217,7 @@ struct HighlightShortsFeedView: View {
         .scrollIndicators(.hidden)
         .ignoresSafeArea()
         .onTapGesture { showUI.toggle() }
-        .onLongPressGesture(minimumDuration: 0.35, perform: {}, onPressingChanged: { pool.boost = $0 })
+        .onLongPressGesture(minimumDuration: 2.0, maximumDistance: 30, perform: { pool.boost = true }, onPressingChanged: { if !$0 { pool.boost = false } })
     }
 
     private var overlay: some View {

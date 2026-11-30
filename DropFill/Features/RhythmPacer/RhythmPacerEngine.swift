@@ -27,14 +27,58 @@ final class RhythmPacerEngine: ObservableObject {
     private(set) var breathIn = true
     private(set) var finished = false
 
+    /// 박자를 어디서 정할지: 패턴(프리셋) / 고정 BPM / 영상 음악 BPM
+    enum Source: String, CaseIterable, Identifiable {
+        case preset, custom, music
+        var id: String { rawValue }
+        var title: String { self == .preset ? "패턴" : self == .custom ? "고정 BPM" : "음악 맞춤" }
+    }
+
+    /// 매번 '패턴'으로 시작 (챌린지·독립 화면은 패턴 시간으로 끝나야 해서 저장하지 않음)
+    var source: Source = .preset {
+        didSet { offset = 0 }
+    }
+    var customBPM: Double = UserDefaults.standard.object(forKey: "pacer.customBPM") as? Double ?? 90 {
+        didSet { UserDefaults.standard.set(customBPM, forKey: "pacer.customBPM") }
+    }
+    /// 영상 음악에서 찾은 템포와 첫 박 위치(영상 초)
+    var musicBPM: Double?
+    var musicFirstBeat = 0.0
+    /// 0 = 템포에 따라 자동 색, 1… = PacerColors 순서
+    var colorIndex: Int = UserDefaults.standard.integer(forKey: "pacer.color") {
+        didSet { UserDefaults.standard.set(colorIndex, forKey: "pacer.color") }
+    }
+    var intensity: Double = UserDefaults.standard.object(forKey: "pacer.intensity") as? Double ?? 1 {
+        didSet { UserDefaults.standard.set(intensity, forKey: "pacer.intensity") }
+    }
+    /// 영상 배속 (1.5배로 보면 박자도 1.5배)
+    var rateFactor = 1.0
+
     @ObservationIgnored private var clock = 0.0
     @ObservationIgnored private var curve: RhythmCurve
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var sinceBeat = 0.0
 
     init(preset: RhythmPreset = .gradualBuild, durationMin: Int = 8) {
         self.preset = preset
         self.durationMin = durationMin
         curve = RhythmCurve(preset: preset, duration: Double(durationMin) * 60)
+    }
+
+    /// 패턴이 아닐 때의 박자 (배속 반영)
+    var fixedBPM: Double {
+        let base = source == .music ? (musicBPM ?? customBPM) : customBPM
+        return min(220, max(30, base * rateFactor + offset))
+    }
+
+    /// 음악 맞춤: 영상의 지금 위치에서 다음 박이 언제인지 계산해 박자를 맞춤
+    func alignToVideo(time t: Double) {
+        guard let m = musicBPM, m > 0 else { return }
+        let period = 60 / m                                  // 영상 초 기준 한 박
+        var phase = (t - musicFirstBeat).truncatingRemainder(dividingBy: period)
+        if phase < 0 { phase += period }
+        let toNext = (period - phase) / max(rateFactor, 0.1)   // 실제 시간
+        sinceBeat = max(0, 60 / fixedBPM - toNext)
     }
 
     var remaining: Double { max(0, Double(durationMin) * 60 - elapsed) }
@@ -51,19 +95,34 @@ final class RhythmPacerEngine: ObservableObject {
         let clock = ContinuousClock()
         task = Task { [weak self] in
             var last = clock.now
-            var sinceBeat = 0.0
             var lastBreathPhase = -1
             while let self, self.running, !Task.isCancelled {
-                try? await clock.sleep(for: .milliseconds(20))
+                try? await clock.sleep(for: .milliseconds(10))
                 let now = clock.now
                 let dt = Double((now - last).components.attoseconds) / 1e18 + Double((now - last).components.seconds)
                 last = now
                 self.clock += dt
                 if self.clock.rounded(.down) != self.elapsed { self.elapsed = self.clock.rounded(.down) }
+
+                // 고정 BPM · 음악 맞춤: 쉬는 구간 없이 같은 박자 (시간 제한 없음)
+                if self.source != .preset {
+                    if self.inBreak { self.inBreak = false }
+                    let b = self.fixedBPM
+                    if b.rounded() != self.bpm { self.bpm = b.rounded() }
+                    self.sinceBeat += dt
+                    if self.sinceBeat >= 60.0 / b {
+                        self.sinceBeat -= 60.0 / b
+                        if self.sinceBeat > 60.0 / b { self.sinceBeat = 0 }
+                        self.beat += 1
+                        self.fireBeat(b)
+                    }
+                    continue
+                }
+
                 if self.clock >= Double(self.durationMin) * 60 { self.finish(); break }
 
                 let br = self.curve.isBreak(at: self.clock)
-                if br != self.inBreak { self.inBreak = br; sinceBeat = 0 }
+                if br != self.inBreak { self.inBreak = br; self.sinceBeat = 0 }
                 if br {
                     // 정지 구간: 4초 들숨 / 4초 날숨 호흡 웨이브
                     let phase = Int(self.clock.truncatingRemainder(dividingBy: 80) - 60) / 4
@@ -76,11 +135,11 @@ final class RhythmPacerEngine: ObservableObject {
                     continue
                 }
                 lastBreathPhase = -1
-                let b = min(180, max(40, self.curve.bpm(at: self.clock) + self.offset))
+                let b = min(180, max(40, (self.curve.bpm(at: self.clock) + self.offset) * self.rateFactor))
                 if b.rounded() != self.bpm { self.bpm = b.rounded() }
-                sinceBeat += dt
-                if sinceBeat >= 60.0 / b {
-                    sinceBeat = 0
+                self.sinceBeat += dt
+                if self.sinceBeat >= 60.0 / b {
+                    self.sinceBeat = 0
                     self.beat += 1
                     self.fireBeat(b)
                 }
@@ -143,16 +202,30 @@ func pulseColor(_ bpm: Double) -> Color {
     return Color(red: 0.6 + 0.4 * t, green: 0.2 + 0.1 * t, blue: 0.9 - 0.65 * t)
 }
 
+/// 테두리 빛 색 고르기 (0 = 템포에 따라 자동)
+enum PacerColors {
+    static let options: [(name: String, color: Color?)] = [
+        ("자동", nil), ("빨강", Color(hex: 0xEF4444)), ("분홍", Color(hex: 0xEC4899)), ("보라", Color(hex: 0x8B5CF6)),
+        ("파랑", Color(hex: 0x3B82F6)), ("청록", Color(hex: 0x06B6D4)), ("초록", Color(hex: 0x22C55E)), ("흰색", .white),
+    ]
+
+    static func color(_ index: Int, bpm: Double) -> Color {
+        guard options.indices.contains(index), let c = options[index].color else { return pulseColor(bpm) }
+        return c
+    }
+}
+
 /// 영상 위 4면 테두리 글로우 (가운데는 가리지 않음, 터치 통과)
 struct EdgePulseOverlayView: View {
     let engine: RhythmPacerEngine
     @State private var glow = 0.0
 
     var body: some View {
-        let c = pulseColor(engine.bpm)
+        let c = PacerColors.color(engine.colorIndex, bpm: engine.bpm)
+        let k = engine.intensity
         RoundedRectangle(cornerRadius: 44, style: .continuous)
-            .strokeBorder(c.opacity(0.25 + 0.75 * glow), lineWidth: 6 + 4 * glow)
-            .shadow(color: c.opacity(0.8 * glow), radius: 14 * glow)
+            .strokeBorder(c.opacity((0.15 + 0.85 * glow) * k), lineWidth: (4 + 6 * glow) * (0.5 + 0.5 * k))
+            .shadow(color: c.opacity(0.8 * glow * k), radius: 14 * glow * k)
             .ignoresSafeArea()
             .allowsHitTesting(false)
             .opacity(engine.edgePulse && engine.running && !engine.inBreak ? 1 : 0)
@@ -167,6 +240,8 @@ struct EdgePulseOverlayView: View {
 /// 영상 위에 겹쳐 쓰는 작은 컨트롤 (일시정지 / BPM ±10 / 프리셋)
 struct PacerMiniControls: View {
     @Bindable var engine: RhythmPacerEngine
+    /// 있으면 메트로놈 메뉴 대신 설정(템포·색·음악 맞춤) 버튼
+    var onCustomize: (() -> Void)? = nil
 
     var body: some View {
         GlassEffectContainer(spacing: 6) {
@@ -180,12 +255,18 @@ struct PacerMiniControls: View {
                     .frame(minWidth: 44)
                 Button { engine.nudge(10) } label: { Text("+10").font(.caption.weight(.bold)).frame(width: 40, height: 40) }
                     .glassEffect(.regular.interactive(), in: .circle)
-                Menu {
-                    Picker("프리셋", selection: $engine.preset) {
-                        ForEach(RhythmPreset.allCases) { Text($0.title).tag($0) }
-                    }
-                } label: { Image(systemName: "metronome").frame(width: 40, height: 40) }
-                    .glassEffect(.regular.interactive(), in: .circle)
+                if let open = onCustomize {
+                    Button(action: open) { Image(systemName: "slider.horizontal.3").frame(width: 40, height: 40) }
+                        .glassEffect(.regular.interactive(), in: .circle)
+                        .accessibilityLabel("페이스 메이커 설정")
+                } else {
+                    Menu {
+                        Picker("프리셋", selection: $engine.preset) {
+                            ForEach(RhythmPreset.allCases) { Text(verbatim: $0.title).tag($0) }
+                        }
+                    } label: { Image(systemName: "metronome").frame(width: 40, height: 40) }
+                        .glassEffect(.regular.interactive(), in: .circle)
+                }
             }
             .foregroundStyle(.white)
         }

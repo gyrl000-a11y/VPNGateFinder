@@ -62,6 +62,15 @@ struct ClipboardView: View {
     var body: some View {
         List {
             Section {
+                // 시스템 붙여넣기 버튼: 누를 때는 확인창 없이 지금 클립보드를 저장 (위쪽 막대에선 모양이 깨져서 목록 맨 위로)
+                PasteButton(payloadType: String.self) { strings in
+                    Task { @MainActor in m.add(strings.joined(separator: "\n")) }
+                }
+                .buttonBorderShape(.capsule)
+                .tint(AppTheme.neonCyan)
+                .labelStyle(.titleAndIcon)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("clip.paste")
                 if filtered.isEmpty {
                     Text(query.isEmpty ? "아직 저장된 기록이 없어요. 무언가 복사한 뒤 이 앱이나 DropFill Clip 키보드를 열면 저장돼요."
                                        : "검색 결과가 없어요.")
@@ -123,16 +132,6 @@ struct ClipboardView: View {
         .oledBackground()
         .searchable(text: $query, prompt: "기록 검색")
         .navigationTitle("클립보드 기록")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                // 시스템 붙여넣기 버튼: 누를 때는 확인창 없이 현재 클립보드를 저장
-                PasteButton(payloadType: String.self) { strings in
-                    Task { @MainActor in m.add(strings.joined(separator: "\n")) }
-                }
-                .labelStyle(.iconOnly)
-                .accessibilityIdentifier("clip.paste")
-            }
-        }
         .overlay(alignment: .bottom) {
             if let t = m.toast {
                 Text(t)

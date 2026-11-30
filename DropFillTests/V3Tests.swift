@@ -191,9 +191,9 @@ final class V3Tests: XCTestCase {
 
     func testHoverGestures() {
         var d = HoverGestureDetector()
-        // 손바닥 멈춤 0.8초 → 정지
+        // 손바닥 멈춤 1.5초 → 정지
         var got: [HoverGesture] = []
-        for i in 0..<30 { if let g = d.feed(t: Double(i) * 0.033, x: 0.5) { got.append(g) } }
+        for i in 0..<60 { if let g = d.feed(t: Double(i) * 0.033, x: 0.5) { got.append(g) } }
         XCTAssertEqual(got, [.hold])
         _ = d.feed(t: 2, x: nil)
         // 왼쪽 → 오른쪽 0.4초

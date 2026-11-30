@@ -5,7 +5,7 @@ import Foundation
 enum HoverGesture: Equatable { case hold, swipeRight, swipeLeft }
 
 struct HoverGestureDetector {
-    var holdSeconds = 0.8
+    var holdSeconds = 1.5
     /// 제스처 사이 최소 간격 (오작동 필터)
     var cooldown = 0.35
     var swipeDistance = 0.35
@@ -33,7 +33,7 @@ struct HoverGestureDetector {
 
         if let g = swipe(now: t, final: false) { return g }
 
-        // 손바닥을 0.8초 같은 자리에 멈춤
+        // 손바닥을 1.5초 같은 자리에 멈춤
         if !holdFired, let since = presentSince, t - since >= holdSeconds, t - lastFire >= cooldown {
             let recent = track.filter { t - $0.t <= holdSeconds }.map(\.x)
             if let lo = recent.min(), let hi = recent.max(), hi - lo < holdSpread, recent.count >= 4 {

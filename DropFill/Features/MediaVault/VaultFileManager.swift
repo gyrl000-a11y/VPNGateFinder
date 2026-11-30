@@ -43,7 +43,10 @@ enum VaultFiles {
         let gen = AVAssetImageGenerator(asset: asset)
         gen.appliesPreferredTrackTransform = true
         gen.maximumSize = CGSize(width: 480, height: 480)
-        let at = CMTime(seconds: max(0, duration * 0.1), preferredTimescale: 600)
+        // 정확한 프레임을 고집하면 키프레임이 먼 영상에서 실패해 썸네일이 안 생김 → 근처 프레임 허용
+        gen.requestedTimeToleranceBefore = CMTime(seconds: 3, preferredTimescale: 600)
+        gen.requestedTimeToleranceAfter = CMTime(seconds: 3, preferredTimescale: 600)
+        let at = CMTime(seconds: max(min(1, duration), duration * 0.1), preferredTimescale: 600)
         var thumbName: String?
         if let cg = try? await gen.image(at: at).image,
            let data = UIImage(cgImage: cg).jpegData(compressionQuality: 0.7) {

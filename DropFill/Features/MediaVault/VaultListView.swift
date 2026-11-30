@@ -61,6 +61,7 @@ struct VaultListView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if !downloader.jobs.isEmpty { downloads }
+                if !items.isEmpty { playModes }
                 if !allTags.isEmpty { tagChips }
                 if items.isEmpty {
                     ContentUnavailableView("보관함이 비어 있어요", systemImage: "film.stack",
@@ -88,24 +89,14 @@ struct VaultListView: View {
         .navigationTitle("보관함")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showFeed = true } label: { Image(systemName: "rectangle.stack") }
-                    .accessibilityLabel("세로 하이라이트 피드")
-                    .disabled(!hasHighlights)
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { playReel() } label: { Image(systemName: "sparkles.tv") }
-                    .accessibilityLabel("하이라이트 릴")
-                    .disabled(!hasHighlights)
-            }
-            ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Picker("정렬", selection: $sortRaw) {
-                        ForEach(SortKey.allCases) { Text($0.rawValue).tag($0.rawValue) }
+                        ForEach(SortKey.allCases) { Text(verbatim: $0.rawValue).tag($0.rawValue) }
                     }
-                    Toggle("썸네일 가리기", isOn: $blur)
+                    Toggle(isOn: $blur) { Label("썸네일 가리기 (눌러서 잠깐 보기)", systemImage: "eye.slash") }
                     Divider()
-                    Button { importing = true } label: { Label("파일에서 가져오기", systemImage: "folder") }
-                } label: { Image(systemName: "ellipsis") }
+                    Button { importing = true } label: { Label("파일 앱에서 영상 가져오기", systemImage: "folder") }
+                } label: { Label("정렬·보기", systemImage: "ellipsis") }
             }
         }
         .fullScreenCover(item: $playing) { t in
@@ -127,6 +118,40 @@ struct VaultListView: View {
             Text("기기에서 파일이 지워지고 되돌릴 수 없어요.")
         }
         .onDisappear { revealed = [] }
+    }
+
+    /// 아이콘만 있던 위쪽 버튼 대신, 이름과 설명이 있는 재생 방식 카드
+    private var playModes: some View {
+        HStack(spacing: 10) {
+            modeButton("rectangle.stack", "세로 피드", "자주 본 구간을 위아래로 넘겨 봐요") { showFeed = true }
+            modeButton("sparkles.tv", "하이라이트 릴", "저장·인기 구간만 이어서 재생") { playReel() }
+        }
+        .disabled(!hasHighlights)
+        .overlay(alignment: .bottom) {
+            if !hasHighlights {
+                MicroCaption("영상을 보거나 A-B 구간을 저장하면 켜져요.", color: AppTheme.textTertiary)
+                    .offset(y: 22)
+            }
+        }
+        .padding(.bottom, hasHighlights ? 0 : 18)
+    }
+
+    private func modeButton(_ icon: String, _ title: String, _ caption: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 6) {
+                Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(AppTheme.neonViolet)
+                Text(verbatim: title).font(.system(size: 15, weight: .bold)).foregroundStyle(AppTheme.textPrimary)
+                Text(verbatim: caption).font(AppTheme.caption).foregroundStyle(AppTheme.textSecondary).lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .background(AppTheme.bgElevated, in: .rect(cornerRadius: 18))
+            .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(AppTheme.borderHairline, lineWidth: 1) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityHint(caption)
     }
 
     /// 내려받기 진행: 지금 몇 단계인지와 실패 이유(HTTP 상태 코드)까지 보여 줌
@@ -214,16 +239,27 @@ struct VaultListView: View {
     }
 }
 
+/// 보관함 썸네일 기억 (앱이 켜져 있는 동안)
+enum ThumbCache {
+    static let shared: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 300
+        return c
+    }()
+}
+
 private struct MediaCard: View {
     let item: VaultMediaItem
     let blurred: Bool
     let clipCount: Int
+    @State private var thumb: UIImage?
+    @State private var retried = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack {
                 Color.secondary.opacity(0.15)
-                if let u = item.thumbnailURL, let img = UIImage(contentsOfFile: u.path) {
+                if let img = thumb {
                     Image(uiImage: img).resizable().scaledToFill()
                         .blur(radius: blurred ? 18 : 0)
                 } else {
@@ -259,6 +295,20 @@ private struct MediaCard: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        // 썸네일을 매번 디스크에서 다시 읽으면 스크롤·갱신 때 보였다 안 보였다 해서, 한 번 읽어 기억하고
+        // 썸네일이 없거나 깨졌으면 다시 만든다
+        .task(id: item.thumbnailFileName ?? item.id.uuidString) {
+            if let c = ThumbCache.shared.object(forKey: item.id.uuidString as NSString) { thumb = c; return }
+            if let u = item.thumbnailURL,
+               let img = await Task.detached(priority: .utility, operation: { UIImage(contentsOfFile: u.path) }).value {
+                ThumbCache.shared.setObject(img, forKey: item.id.uuidString as NSString)
+                thumb = img
+            } else if !retried {
+                retried = true
+                await VaultFiles.finalize(item)
+                try? item.modelContext?.save()
+            }
+        }
     }
 
     private var duration: String {

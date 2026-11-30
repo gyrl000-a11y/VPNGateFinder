@@ -183,16 +183,16 @@ struct PreSessionBriefingSheet: View {
     let hover: Bool
     let gaze: Bool
     let start: () -> Void
-    @State private var count = 3
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         OLEDScroll {
             Text(verbatim: course.title).font(.system(size: 24, weight: .heavy)).foregroundStyle(AppTheme.neonPink)
             MicroCaption(course.caption)
             BentoCard {
-                SectionHeaderRow("허공 동작", term: hover ? "에어 호버" : "시선 고정")
+                SectionHeaderRow("허공 동작", term: hover ? "에어 호버" : gaze ? "시선 고정" : nil)
                 if hover {
-                    gestureRow("hand.raised.fill", "손바닥 0.8초 멈춤", course.mode == .solo ? "완전 정지 (HARD STOP)" : "밀착 방어 20초 (사정 방어)")
+                    gestureRow("hand.raised.fill", "손바닥 1.5초 멈춤", course.mode == .solo ? "완전 정지 (HARD STOP)" : "밀착 방어 20초 (사정 방어)")
                     gestureRow("arrow.right", "왼쪽 → 오른쪽", course.mode == .solo ? "템포 +15" : "절정 고정 (지금 속도 유지)")
                     gestureRow("arrow.left", "오른쪽 → 왼쪽", course.mode == .solo ? "템포 −15" : "여운 글라이드 (45–60초)")
                 } else if gaze {
@@ -217,16 +217,11 @@ struct PreSessionBriefingSheet: View {
                     }
                 }
             }
-            PrimaryActionButton(title: count > 0 ? "\(count)초 뒤 시작" : "시작", icon: "play.fill", color: AppTheme.neonPink) { start() }
+            // 자동 시작하지 않음: (i) 설명을 읽는 동안 시작돼 버리던 문제
+            PrimaryActionButton(title: "시작", icon: "play.fill", color: AppTheme.neonPink) { start() }
+            PrimaryActionButton(title: "닫기", color: AppTheme.textPrimary, filled: false) { dismiss() }
         }
         .presentationBackground(AppTheme.bgBase)
-        .task {
-            while count > 0 {
-                do { try await Task.sleep(for: .seconds(1)) } catch { return }   // 시트를 닫으면 시작하지 않음
-                count -= 1
-            }
-            start()
-        }
     }
 
     private func gestureRow(_ icon: String, _ what: String, _ does: String) -> some View {

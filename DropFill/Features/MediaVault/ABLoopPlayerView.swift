@@ -36,9 +36,19 @@ struct ABLoopPlayerView: View {
     @State private var dragStart: (brightness: CGFloat, volume: Float)?
     @StateObject private var pacer = RhythmPacerEngine(preset: .edgingBreak, durationMin: 15)
     @State private var showPacer = false
+    @State private var showPacerSettings = false
+    @State private var reported = false
+    /// 오늘의 챌린지에서 열 때: 페이스 메이커를 이 프리셋·시간으로 바로 켜고, 끝나면 알려 줌
+    private let challengePreset: RhythmPreset?
+    private let challengeMinutes: Int?
+    private let onFinish: ((Bool) -> Void)?
 
-    init(mode: ABPlayerModel.Mode, context: ModelContext) {
+    init(mode: ABPlayerModel.Mode, context: ModelContext, pacerPreset: RhythmPreset? = nil, pacerMinutes: Int? = nil,
+         onFinish: ((Bool) -> Void)? = nil) {
         _m = StateObject(wrappedValue: ABPlayerModel(mode: mode, context: context))
+        challengePreset = pacerPreset
+        challengeMinutes = pacerMinutes
+        self.onFinish = onFinish
     }
 
     var body: some View {
@@ -66,8 +76,44 @@ struct ABLoopPlayerView: View {
         .statusBarHidden(!controls)
         .persistentSystemOverlays(controls ? .automatic : .hidden)
         .sheet(isPresented: $showClips) { ClipListSheet(model: m) }
-        .onAppear { scheduleHide() }
-        .onDisappear { m.stop(); pacer.pause() }
+        .sheet(isPresented: $showPacerSettings) { PacerCustomizeSheet(engine: pacer, media: m.currentMediaFile) }
+        .onAppear {
+            scheduleHide()
+            if let p = challengePreset {
+                pacer.preset = p
+                if let mins = challengeMinutes { pacer.durationMin = mins }
+                showPacer = true
+                pacer.start()
+            }
+        }
+        .onDisappear {
+            m.stop(); pacer.pause()
+            if onFinish != nil && !reported { reported = true; onFinish?(false) }
+        }
+        .onChange(of: pacer.finished) { _, done in
+            guard done, onFinish != nil, !reported else { return }
+            reported = true
+            m.flash("챌린지 완주!")
+            onFinish?(true)
+        }
+        .onChange(of: m.boost) { _, b in
+            pacer.rateFactor = b ? ABPlayerModel.boostRate : 1
+            if pacer.source == .music { pacer.alignToVideo(time: m.exactPlaybackTime) }
+        }
+        .onChange(of: pacer.musicBPM) { _, _ in
+            guard showPacer, pacer.source == .music else { return }
+            pacer.alignToVideo(time: m.exactPlaybackTime)
+            if m.isPlaying { pacer.start() }
+        }
+        // 음악 맞춤: 매초 영상 시간에 박을 다시 맞춤 (건너뛰기·구간 반복에도 어긋나지 않게)
+        .onChange(of: Int(m.currentTime)) { _, _ in
+            if showPacer, pacer.source == .music, m.isPlaying { pacer.alignToVideo(time: m.exactPlaybackTime) }
+        }
+        .onChange(of: m.isPlaying) { _, playing in
+            // 음악 맞춤일 땐 영상과 같이 멈추고, 다시 재생할 때 박자를 영상 시간에 맞춤
+            guard showPacer, pacer.source == .music else { return }
+            if playing { pacer.alignToVideo(time: m.exactPlaybackTime); pacer.start() } else { pacer.pause() }
+        }
         .onChange(of: pacer.inBreak) { _, b in
             // 임계점 브레이크 정지 구간: 영상도 멈췄다가 다시
             if b { m.pause() } else if m.breathingLeft == nil { m.play() }
@@ -95,9 +141,12 @@ struct ABLoopPlayerView: View {
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { m.skip(left ? -5 : 5); m.flash(left ? "−5초" : "+5초") }
             .onTapGesture { controls.toggle(); scheduleHide() }
-            .onLongPressGesture(minimumDuration: 0.35, perform: {}, onPressingChanged: { pressing in
-                m.boost = pressing
-                if pressing { m.flash("2배속") }
+            // 2초 이상 눌러야 빨라짐 (onPressingChanged는 손이 닿자마자 불려서 잠깐 눌러도 빨라지던 문제)
+            .onLongPressGesture(minimumDuration: 2.0, maximumDistance: 30, perform: {
+                m.boost = true
+                m.flash("1.5배속")
+            }, onPressingChanged: { pressing in
+                if !pressing && m.boost { m.boost = false }
             })
             .gesture(
                 DragGesture(minimumDistance: 24)
@@ -178,7 +227,7 @@ struct ABLoopPlayerView: View {
             Spacer()
 
             VStack(spacing: 12) {
-                if showPacer { PacerMiniControls(engine: pacer) }
+                if showPacer { PacerMiniControls(engine: pacer) { showPacerSettings = true } }
                 HeatmapTimeline(model: m) { scheduleHide() }
                 HStack {
                     PlayTimeText(model: m)

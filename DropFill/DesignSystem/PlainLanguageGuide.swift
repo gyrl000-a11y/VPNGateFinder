@@ -78,7 +78,7 @@ enum PlainLanguageGuide {
               how: "화면의 링이 두 번 커졌다가 천천히 줄어드는 대로 따라 해요."),
         Entry(term: "에어 호버", category: .apex,
               easy: "화면을 만지지 않고 손을 전면 카메라 위 8–25cm에 띄워 조작하는 방법이에요. 깜깜해도 돼요.",
-              how: "손바닥 0.8초 멈춤 = 정지/밀착 방어, 왼쪽→오른쪽 = 빠르게/절정 고정, 오른쪽→왼쪽 = 느리게/여운."),
+              how: "손바닥 1.5초 멈춤 = 정지/밀착 방어, 왼쪽→오른쪽 = 빠르게/절정 고정, 오른쪽→왼쪽 = 느리게/여운."),
         Entry(term: "매트리스 리듬 감시", category: .apex,
               easy: "폰을 침대에 두면 흔들림으로 실제 움직임 속도를 재요.",
               how: "목표보다 25% 넘게 4초 이상 빠르면 화면 위쪽이 빨갛게 번쩍여요(오토 브레이크)."),
@@ -139,8 +139,11 @@ struct InfoTooltipButton: View {
         .popover(isPresented: $open) {
             GlossaryCard(entry: PlainLanguageGuide.entry(term)
                          ?? .init(term: term, category: .app, easy: "설명이 아직 없어요.", how: ""))
-                .padding(18)
-                .frame(maxWidth: 340)
+                // 말풍선 높이를 글 높이에 맞추고 위아래 여백을 넉넉히 (답답해 보이던 문제)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 26)
+                .frame(width: 320)
                 .presentationCompactAdaptation(.popover)
                 .presentationBackground(AppTheme.bgElevated)
         }
@@ -150,15 +153,18 @@ struct InfoTooltipButton: View {
 struct GlossaryCard: View {
     var entry: PlainLanguageGuide.Entry
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(verbatim: entry.term).font(AppTheme.cardTitle).foregroundStyle(AppTheme.textPrimary)
             Text(verbatim: entry.easy).font(.system(size: 14)).foregroundStyle(AppTheme.textPrimary)
+                .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
             if !entry.how.isEmpty {
                 Text(verbatim: entry.how).font(.system(size: 13)).foregroundStyle(AppTheme.textSecondary)
+                    .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

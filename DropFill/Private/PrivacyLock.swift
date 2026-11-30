@@ -1,5 +1,6 @@
 import LocalAuthentication
 import SwiftUI
+import UIKit
 
 /// 개인 탭 잠금 상태. 앱이 백그라운드로 가면 다시 잠근다.
 @MainActor
@@ -33,9 +34,15 @@ final class PrivacyLock {
         }
     }()
 
+    /// 앱이 완전히 앞에 오기 전에 부르면 Face ID가 '쓸 수 없음'(LocalAuthentication 오류 6 등)으로 바로 실패한다.
+    /// 잠금 화면·앱 전환기에서 돌아올 때 생기던 오류. 그래서 앞에 올 때까지 미뤘다가 한 번 다시 시도한다.
+    @ObservationIgnored private var retried = false
+
     func unlock() {
         guard !authenticating, !isOpen else { return }
+        guard UIApplication.shared.applicationState == .active else { return }   // 화면이 앞에 오면 게이트가 다시 부름
         authenticating = true
+        lastError = nil
         let c = LAContext()
         c.localizedCancelTitle = "취소"
         // 생체 인증이 안 되면 기기 암호로 대신함
@@ -45,8 +52,26 @@ final class PrivacyLock {
                 if ok {
                     self.unlocked = true
                     self.lastError = nil
-                } else if let e = err as? LAError, e.code != .userCancel, e.code != .appCancel, e.code != .systemCancel {
-                    self.lastError = e.localizedDescription
+                    self.retried = false
+                    return
+                }
+                let code = (err as? LAError)?.code
+                switch code {
+                case .userCancel?, .appCancel?, .systemCancel?:
+                    break
+                case .biometryLockout?:
+                    self.lastError = "Face ID가 잠겼어요. 기기 암호로 한 번 풀면 다시 쓸 수 있어요."
+                case .passcodeNotSet?:
+                    self.lastError = "기기 암호를 설정해야 잠금을 쓸 수 있어요."
+                case .authenticationFailed?:
+                    self.lastError = "인증에 실패했어요. 다시 눌러 주세요."
+                default:
+                    // 화면 전환 중에 잠깐 쓸 수 없던 경우: 조용히 한 번만 다시 시도
+                    if !self.retried {
+                        self.retried = true
+                        try? await Task.sleep(for: .milliseconds(600))
+                        self.unlock()
+                    }
                 }
             }
         }
@@ -77,6 +102,7 @@ final class PrivacyLock {
 /// 잠긴 동안 내용 대신 잠금 화면을 보여 준다
 struct PrivateSectionGateView<Content: View>: View {
     private let lock = PrivacyLock.shared
+    @Environment(\.scenePhase) private var phase
     private let content: () -> Content
 
     init(@ViewBuilder content: @escaping () -> Content) {
@@ -115,6 +141,10 @@ struct PrivateSectionGateView<Content: View>: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(AppTheme.bgBase)
             .onAppear { lock.unlock() }
+            // 잠금 화면·다른 앱에서 돌아와 완전히 앞에 왔을 때 시도
+            .onChange(of: phase) { _, p in
+                if p == .active { Task { try? await Task.sleep(for: .milliseconds(350)); lock.unlock() } }
+            }
         }
     }
 }

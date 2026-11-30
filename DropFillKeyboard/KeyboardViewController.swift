@@ -10,13 +10,12 @@ final class KeyboardViewController: UIInputViewController, UITableViewDataSource
 
     private let table = UITableView(frame: .zero, style: .plain)
     private let titleLabel = UILabel()
-    private let saveButton = UIButton(type: .system)
     private let notice = UILabel()
     private let globe = UIButton(type: .system)
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let h = view.heightAnchor.constraint(equalToConstant: 290)
+        let h = view.heightAnchor.constraint(equalToConstant: 310)
         h.priority = UILayoutPriority(999)
         h.isActive = true
         buildUI()
@@ -63,17 +62,33 @@ final class KeyboardViewController: UIInputViewController, UITableViewDataSource
             showNotice("앱과 키보드가 저장 공간을 공유하지 못하고 있어요.\nDropFill 앱을 한 번 열었다가 다시 시도하고,\n계속되면 앱을 다시 설치해 주세요.")
             return
         }
-        if capture { store.captureIfChanged() }
         lastSeenChange = UIPasteboard.general.changeCount
-        let new = store.load()
         notice.isHidden = true
         table.isHidden = false
-        titleLabel.text = new.items.isEmpty ? "저장된 기록 없음" : "클립보드 \(new.items.count)/\(ClipStore.maxItems)"
-        let changed = new.items != data.items
-        data = new
-        guard changed else { return }
-        if table.isDragging || table.isDecelerating { pendingReload = true } else { table.reloadData() }
+        // 클립보드 읽기·파일 읽기(이미지면 수 MB)는 뒤에서: 메인 스레드가 막히면 그 순간 스크롤이 안 먹힘
+        let store = self.store
+        work.async { [weak self] in
+            if capture { store.captureIfChanged() }
+            let new = store.load()
+            Task { @MainActor in self?.apply(new) }
+        }
     }
+
+    private let work = DispatchQueue(label: "clip.keyboard.io", qos: .userInitiated)
+
+    private func apply(_ new: ClipData) {
+        titleLabel.text = new.items.isEmpty ? "저장된 기록 없음" : "클립보드 \(new.items.count)/\(ClipStore.maxItems)"
+        guard new.items != data.items else { return }
+        if table.isTracking || table.isDragging || table.isDecelerating {
+            pendingData = new
+            pendingReload = true
+            return
+        }
+        data = new
+        table.reloadData()
+    }
+
+    private var pendingData: ClipData?
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
         if !decelerate { flushReload() }
@@ -84,6 +99,7 @@ final class KeyboardViewController: UIInputViewController, UITableViewDataSource
     private func flushReload() {
         guard pendingReload else { return }
         pendingReload = false
+        if let p = pendingData { data = p; pendingData = nil }
         table.reloadData()
     }
 
@@ -100,22 +116,21 @@ final class KeyboardViewController: UIInputViewController, UITableViewDataSource
         titleLabel.font = .systemFont(ofSize: 13, weight: .semibold)
         titleLabel.textColor = .secondaryLabel
 
-        saveButton.setTitle("지금 클립보드 저장", for: .normal)
-        saveButton.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
-        saveButton.addTarget(self, action: #selector(saveNow), for: .touchUpInside)
-
-        let top = UIStackView(arrangedSubviews: [titleLabel, UIView(), saveButton])
+        // '지금 클립보드 저장' 버튼은 뺐음: 키보드를 열 때·열려 있는 동안 자동으로 저장됨
+        let top = UIStackView(arrangedSubviews: [titleLabel, UIView()])
         top.axis = .horizontal
         top.spacing = 8
+        top.heightAnchor.constraint(equalToConstant: 20).isActive = true
 
         table.dataSource = self
         table.delegate = self
         table.backgroundColor = .clear
-        // 높이를 고정: 자동 높이는 추정값과 실제가 달라 스크롤 중 내용이 튀고 끊김
-        table.rowHeight = 56
-        table.estimatedRowHeight = 56
+        // 높이는 종류별로 정확히 줌(글 56 · 이미지 72). 추정 높이를 끄면 스크롤 중 내용이 튀지 않음
+        table.estimatedRowHeight = 0
         table.decelerationRate = .normal
+        table.alwaysBounceVertical = true
         table.showsVerticalScrollIndicator = true
+        table.keyboardDismissMode = .none
         table.register(UITableViewCell.self, forCellReuseIdentifier: "c")
 
         notice.numberOfLines = 0
@@ -177,13 +192,6 @@ final class KeyboardViewController: UIInputViewController, UITableViewDataSource
 
     // MARK: 키
 
-    @objc private func saveNow() {
-        guard ready else { refresh(capture: false); return }
-        let r = store.captureIfChanged(force: true)
-        refresh(capture: false)
-        if r == .skipped { titleLabel.text = "저장 안 함 (빈 값이거나 민감해 보이는 값)" }
-    }
-
     @objc private func tapSpace() { textDocumentProxy.insertText(" ") }
     @objc private func tapReturn() { textDocumentProxy.insertText("\n") }
 
@@ -206,6 +214,10 @@ final class KeyboardViewController: UIInputViewController, UITableViewDataSource
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { data.items.count }
 
+    func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
+        data.items[indexPath.row].isImage ? 72 : 56
+    }
+
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "c", for: indexPath)
         let item = data.items[indexPath.row]
@@ -215,12 +227,13 @@ final class KeyboardViewController: UIInputViewController, UITableViewDataSource
         conf.textProperties.numberOfLines = 2
         conf.textProperties.font = .systemFont(ofSize: 15)
         if item.isImage {
+            // 설명은 한 줄로만 (두 줄이 겹쳐 안 보이던 문제)
+            conf.text = item.preview + (item.pinned ? " · 고정" : "") + " · 누르면 복사"
+            conf.textProperties.numberOfLines = 1
             conf.image = thumbnail(item) ?? UIImage(systemName: "photo")
-            conf.imageProperties.maximumSize = CGSize(width: 44, height: 44)
-            conf.imageProperties.cornerRadius = 6
-            conf.secondaryText = item.pinned ? "고정 · 누르면 복사" : "누르면 복사 → 입력칸 길게 눌러 붙여넣기"
-            conf.secondaryTextProperties.color = .secondaryLabel
-            conf.secondaryTextProperties.font = .systemFont(ofSize: 11)
+            conf.imageProperties.maximumSize = CGSize(width: 56, height: 56)
+            conf.imageProperties.reservedLayoutSize = CGSize(width: 56, height: 56)
+            conf.imageProperties.cornerRadius = 8
         } else {
             conf.image = item.pinned ? UIImage(systemName: "pin.fill") : nil
             conf.imageProperties.tintColor = .systemOrange

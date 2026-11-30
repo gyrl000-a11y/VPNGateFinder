@@ -56,7 +56,7 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 
 - 침실 암실·파트너 실전·120fps 시각 훈련. **이 폴더 안에서는 소리·진동 API를 절대 쓰지 않는다** (AVAudio·CoreHaptics·Feedback Generator·sensoryFeedback — CI가 검사). 휴대용 진동·이어폰 훈련은 기존 `HapticTrainer`.
 - `Core/`: `ApexPhase`(12단계, 색·궤적·쉬운 소자막), `ProtocolPresets`(솔로 4 + 파트너 4), `HardcoreRule`(7개), `ApexSessionEngine`(코스 진행·끼어들기·규칙·AUTO-BRAKE/ZERO-DRIFT, 위상 누적기로 BPM이 바뀌어도 도형이 튀지 않음), `TrainingSessionRecord`·`CustomCourseModel`(SwiftData, 백업 포함).
-- `HandsFree/`: `TrueDepthHoverController`(깊이 8–25cm 손 → 0.8초 정지·좌우 스와이프, 제스처 간격 0.35초), `MattressCadenceMonitor`(100Hz 가속도 → 0.5–4Hz 주파수 분석), `GazeDwellController`(ARKit 얼굴 추적, 위쪽 모서리 1.5초). 호버와 시선은 같은 카메라라 동시에 못 쓴다. 판별 계산은 `HandsFreeMath.swift`(테스트 있음).
+- `HandsFree/`: `TrueDepthHoverController`(깊이 8–25cm 손 → 1.5초 정지·좌우 스와이프, 제스처 간격 0.35초), `MattressCadenceMonitor`(100Hz 가속도 → 0.5–4Hz 주파수 분석), `GazeDwellController`(ARKit 얼굴 추적, 위쪽 모서리 1.5초). 호버와 시선은 같은 카메라라 동시에 못 쓴다. 판별 계산은 `HandsFreeMath.swift`(테스트 있음).
   - 깊이 맵 방향(세로로 든 폰에서 센서 행 = 화면 가로)은 실기기에서 확인 전이라 '좌우 반대로' 설정을 뒀다.
 - `Rendering/`: `MotionGeometry.metal`([[stitchable]] `apexAura`·`apexBezel`, SwiftUI `colorEffect`) + `MotionStage`(TimelineView 120fps Canvas).
 - 비상 탈출: 화면 위 왼쪽·오른쪽 모서리를 두 손가락으로 동시에 5초. 세션 중 백그라운드·앱 전환기는 검게.
