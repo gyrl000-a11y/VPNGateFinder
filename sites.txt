@@ -1,0 +1,2 @@
+https://kr.supreme.com -> rc=0 403 https://us.supreme.com/
+https://kr.palaceskateboards.com -> rc=0 403 https://kr.palaceskateboards.com/
