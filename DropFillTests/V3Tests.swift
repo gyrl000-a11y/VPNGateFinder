@@ -210,6 +210,28 @@ final class V3Tests: XCTestCase {
         XCTAssertNil(d.feed(t: 7.03, x: nil))
     }
 
+    func testHoverPresenceIgnoresFaceAndFindsHand() {
+        func pts(_ z: Double, _ x: Double, _ n: Int) -> [(z: Double, x: Double)] { (0..<n).map { _ in (z, x) } }
+        var t = HoverPresenceTracker()
+        let face = pts(0.30, 0.5, 300)            // 화면을 보는 얼굴 30cm (전체 1000점 중 30%)
+        // 처음 2초는 배경만 익힘
+        XCTAssertFalse(t.feed(t: 0, points: face, samples: 1000).present)
+        XCTAssertFalse(t.feed(t: 1.9, points: face, samples: 1000).present)
+        XCTAssertFalse(t.feed(t: 2.5, points: face, samples: 1000).present, "얼굴은 손이 아님")
+        // 얼굴보다 10cm 가까운 손 (오른쪽)
+        let r = t.feed(t: 3, points: face + pts(0.20, 0.8, 50), samples: 1000)
+        XCTAssertTrue(r.present)
+        XCTAssertEqual(r.x, 0.8, accuracy: 0.01)
+        XCTAssertEqual(r.nearest ?? 0, 0.20, accuracy: 0.001)
+        XCTAssertFalse(t.feed(t: 3.2, points: face, samples: 1000).present)
+
+        var u = HoverPresenceTracker()
+        XCTAssertFalse(u.feed(t: 0, points: [], samples: 1000).present)
+        XCTAssertFalse(u.feed(t: 3, points: pts(0.45, 0.5, 100), samples: 1000).present, "35cm보다 멀면 손 아님")
+        XCTAssertTrue(u.feed(t: 3.1, points: pts(0.22, 0.3, 100), samples: 1000).present, "배경이 없으면 가까운 손만으로 인식")
+        XCTAssertFalse(u.feed(t: 3.2, points: pts(0.22, 0.3, 5), samples: 1000).present, "너무 작은 점은 잡음")
+    }
+
     func testCadenceFFT() throws {
         // 1.5Hz(90 BPM) 흔들림 + 잡음
         let samples = (0..<512).map { i in 0.3 * sin(2 * .pi * 1.5 * Double(i) / 100) + Double.random(in: -0.03...0.03) }

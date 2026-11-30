@@ -18,6 +18,7 @@ struct ApexHomeView: View {
     @AppStorage("apex.linkLibido") private var linkLibido = true
 
     @State private var briefing = false
+    @State private var hoverTest = false
     @State private var session: ApexCourse?
     @State private var rules: Set<HardcoreRule> = []
 
@@ -78,7 +79,7 @@ struct ApexHomeView: View {
 
             GroupLabel("암실 핸즈프리")
             BentoCard {
-                ToggleRow(title: "에어 호버 (손 제스처)", caption: "전면 카메라 위 8–25cm에 손을 띄워 조작해요. 적외선이라 깜깜해도 돼요.",
+                ToggleRow(title: "에어 호버 (손 제스처)", caption: "전면 카메라 위 15–35cm에 손을 띄워 조작해요. 적외선이라 깜깜해도 돼요.",
                           term: "에어 호버", isOn: Binding(get: { hoverOn }, set: { hoverOn = $0; if $0 { gazeOn = false } }),
                           tint: AppTheme.neonPink)
                 if !TrueDepthHoverController.isSupported {
@@ -93,6 +94,12 @@ struct ApexHomeView: View {
                           tint: AppTheme.neonPink)
                 Hairline()
                 ToggleRow(title: "좌우 반대로", caption: "스와이프·시선 방향이 거꾸로 잡히면 켜요.", isOn: $flip, tint: AppTheme.neonPink)
+                Hairline()
+                Button { hoverTest = true } label: {
+                    BentoRow(icon: "hand.raised", color: AppTheme.neonPink, title: "손 제스처 테스트",
+                             caption: "손이 잡히는 거리·좌우 위치·제스처를 실시간으로 확인해요.")
+                }
+                .buttonStyle(.plain)
             }
 
             if mode == .partner {
@@ -134,6 +141,7 @@ struct ApexHomeView: View {
                 }
             }
         }
+        .sheet(isPresented: $hoverTest) { HoverTestSheet() }
         .fullScreenCover(item: $session) { c in
             ApexSessionContainer(course: c, rules: rules,
                                  options: .init(hover: hoverOn, cadence: cadenceOn, gaze: gazeOn,
@@ -231,6 +239,77 @@ struct PreSessionBriefingSheet: View {
                 Text(verbatim: what).font(AppTheme.label).foregroundStyle(AppTheme.textPrimary)
                 MicroCaption(does)
             }
+        }
+    }
+}
+
+/// 에어 호버 확인: 센서가 보는 거리·손 위치·제스처를 그대로 보여 줌 (소리·진동 없음)
+struct HoverTestSheet: View {
+    @StateObject private var hover = TrueDepthHoverController()
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("apex.hover.flip") private var flip = false
+
+    var body: some View {
+        NavigationStack {
+            OLEDScroll {
+                BentoCard(accent: hover.handPresent ? AppTheme.neonGreen : nil) {
+                    HStack(spacing: 16) {
+                        Circle()
+                            .fill(hover.handPresent ? AppTheme.neonGreen : AppTheme.bgElevated2)
+                            .frame(width: 64, height: 64)
+                            .overlay { Image(systemName: "hand.raised.fill").font(.system(size: 26)).foregroundStyle(.black.opacity(hover.handPresent ? 0.8 : 0.3)) }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(verbatim: hover.handPresent ? "손 인식됨" : "손 없음")
+                                .font(.system(size: 20, weight: .bold))
+                                .foregroundStyle(hover.handPresent ? AppTheme.neonGreen : AppTheme.textPrimary)
+                            MicroCaption(hover.nearestCM.map { "가장 가까운 물체 \($0)cm" } ?? "60cm 안에 잡히는 게 없어요")
+                        }
+                    }
+                    if let x = hover.handX {
+                        GeometryReader { g in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Color.white.opacity(0.08))
+                                Circle().fill(AppTheme.neonPink).frame(width: 18, height: 18)
+                                    .offset(x: (g.size.width - 18) * x)
+                            }
+                        }
+                        .frame(height: 18)
+                        MicroCaption("손을 왼쪽에서 오른쪽으로 움직이면 점도 왼쪽에서 오른쪽으로 가야 해요. 반대면 아래 '좌우 반대로'를 켜요.")
+                    }
+                }
+                BentoCard {
+                    SectionHeaderRow("마지막 제스처")
+                    Text(verbatim: hover.lastGesture.map(Self.name) ?? "아직 없음")
+                        .font(AppTheme.metricSmall).foregroundStyle(AppTheme.neonPink)
+                    MicroCaption("인식 \(hover.gestureCount)번 · 깊이 프레임 \(hover.frames)개")
+                    if hover.frames == 0 && hover.running {
+                        MicroCaption("깊이 프레임이 안 들어와요. 앱을 완전히 닫았다가 다시 열어 보세요.", color: AppTheme.neonAmber)
+                    }
+                    if let e = hover.error { MicroCaption(e, color: AppTheme.neonCrimson) }
+                }
+                BentoCard {
+                    SectionHeaderRow("하는 법", term: "에어 호버")
+                    MicroCaption("폰을 세로로 두고 전면 카메라(화면 위쪽) 위 15–35cm에 손바닥을 펴서 대요. 15cm보다 가까우면 센서가 손을 못 봐요.")
+                    MicroCaption("시작하고 2초 동안은 얼굴·벽 같은 배경을 익혀요. 손은 그보다 6cm 이상 가까이 대야 잡혀요.")
+                    MicroCaption("손바닥 1.5초 멈춤 = 정지 · 왼쪽→오른쪽 쓸기 = 빠르게 · 오른쪽→왼쪽 쓸기 = 느리게")
+                    ToggleRow(title: "좌우 반대로", isOn: $flip, tint: AppTheme.neonPink)
+                }
+            }
+            .navigationTitle("손 제스처 테스트")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("닫기") { dismiss() } } }
+        }
+        .presentationBackground(AppTheme.bgBase)
+        .onAppear { hover.flipped = flip; hover.start() }
+        .onDisappear { hover.stop() }
+        .onChange(of: flip) { _, f in hover.stop(); hover.flipped = f; hover.start() }
+    }
+
+    static func name(_ g: HoverGesture) -> String {
+        switch g {
+        case .hold: return "손바닥 멈춤"
+        case .swipeRight: return "왼쪽 → 오른쪽"
+        case .swipeLeft: return "오른쪽 → 왼쪽"
         }
     }
 }

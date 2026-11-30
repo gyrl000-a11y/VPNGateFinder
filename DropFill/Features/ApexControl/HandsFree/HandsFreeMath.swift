@@ -1,7 +1,7 @@
 import Foundation
 
 /// 허공 손 제스처 판별 (순수 계산, 테스트 가능)
-/// 손이 카메라 위 8~25cm에 있으면 x(사용자 기준 왼쪽 0 → 오른쪽 1)를 넣고, 없으면 nil.
+/// 손이 카메라 위 15~35cm에 있으면 x(사용자 기준 왼쪽 0 → 오른쪽 1)를 넣고, 없으면 nil.
 enum HoverGesture: Equatable { case hold, swipeRight, swipeLeft }
 
 struct HoverGestureDetector {
@@ -10,7 +10,7 @@ struct HoverGestureDetector {
     var cooldown = 0.35
     var swipeDistance = 0.35
     var swipeWindow = 0.7
-    var holdSpread = 0.08
+    var holdSpread = 0.12
 
     private var presentSince: Double?
     private var track: [(t: Double, x: Double)] = []
@@ -55,6 +55,64 @@ struct HoverGestureDetector {
         track = []
         holdFired = true      // 같은 손이 머무는 동안 정지로 잘못 잡히지 않게
         return dx > 0 ? .swipeRight : .swipeLeft
+    }
+}
+
+/// 깊이 점들에서 '손'을 찾기.
+/// - TrueDepth는 약 15cm보다 가까우면 깊이를 거의 못 재므로 손은 화면 위 약 15–35cm에 두게 한다.
+/// - 화면을 보는 얼굴·벽처럼 오래 그 자리에 있는 것은 '배경'으로 기억하고, 그보다 6cm 이상 가까운 덩어리만 손으로 본다.
+/// - 시작 후 처음 2초는 배경만 익힌다 (세션을 열자마자 얼굴을 손으로 착각하지 않게).
+struct HoverPresenceTracker {
+    struct Result: Equatable { var present: Bool; var x: Double; var nearest: Double? }
+
+    var maxDistance = 0.36
+    var band = 0.06
+    var minCoverage = 0.012
+    var margin = 0.06
+    var learnSeconds = 2.0
+    var stillSeconds = 8.0
+
+    private var baseline: Double?
+    private var startedAt: Double?
+    private var stillRef: Double?
+    private var stillSince: Double?
+    private var farSince: Double?
+
+    init() {}
+
+    /// points: (깊이 m, 화면 가로 위치 0~1), samples: 살펴본 전체 점 수
+    mutating func feed(t: Double, points: [(z: Double, x: Double)], samples: Int) -> Result {
+        if startedAt == nil { startedAt = t }
+        guard samples > 0, !points.isEmpty else { return Result(present: false, x: 0, nearest: nil) }
+        let sorted = points.map(\.z).sorted()
+        let nearest = sorted[min(sorted.count - 1, sorted.count / 50)]   // 2% 지점: 튀는 점 무시
+
+        // 오래 같은 거리에 있으면 배경(얼굴·벽)으로 기억
+        if let ref = stillRef, abs(nearest - ref) < 0.02 {
+            if let s = stillSince, t - s >= stillSeconds { baseline = min(baseline ?? .infinity, nearest) }
+        } else {
+            stillRef = nearest
+            stillSince = t
+        }
+        // 배경보다 멀어진 채로 2초 지나면 배경을 잊음 (얼굴이 비켜남)
+        if let b = baseline, nearest > b + 0.05 {
+            if let f = farSince, t - f > 2 { baseline = nil; farSince = nil } else if farSince == nil { farSince = t }
+        } else {
+            farSince = nil
+        }
+
+        if let s = startedAt, t - s < learnSeconds {
+            baseline = min(baseline ?? .infinity, nearest)
+            return Result(present: false, x: 0, nearest: nearest)
+        }
+        guard nearest <= maxDistance else { return Result(present: false, x: 0, nearest: nearest) }
+        if let b = baseline, nearest > b - margin { return Result(present: false, x: 0, nearest: nearest) }
+
+        let cluster = points.filter { $0.z <= nearest + band }
+        let coverage = Double(cluster.count) / Double(samples)
+        guard coverage >= minCoverage else { return Result(present: false, x: 0, nearest: nearest) }
+        let x = cluster.reduce(0) { $0 + $1.x } / Double(cluster.count)
+        return Result(present: true, x: x, nearest: nearest)
     }
 }
 

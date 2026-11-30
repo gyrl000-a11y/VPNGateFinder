@@ -6,19 +6,28 @@ import Observation
 
 // 소리·진동 없음: 카메라는 깊이(적외선)만, 오디오 입력은 붙이지 않는다.
 
-/// TrueDepth 적외선 깊이로 화면 위 8~25cm 손을 찾아 정지·스와이프 판별. 0 Lux 암실에서도 동작.
+/// TrueDepth 적외선 깊이로 화면 위 손을 찾아 정지·스와이프 판별. 0 Lux 암실에서도 동작.
+/// TrueDepth는 약 15cm보다 가까우면 깊이를 거의 못 재서(구멍), '화면 위 50cm 안에서 가장 가까운 덩어리'를 손으로 본다.
 @MainActor
 @Observable
 final class TrueDepthHoverController: NSObject, ObservableObject {
     private(set) var running = false
     private(set) var handPresent = false
     private(set) var error: String?
+    /// 테스트 화면용: 가장 가까운 물체 거리(cm), 손 좌우 위치(0~1), 받은 깊이 프레임 수
+    private(set) var nearestCM: Int?
+    private(set) var handX: Double?
+    private(set) var frames = 0
+    private(set) var lastGesture: HoverGesture?
+    private(set) var gestureCount = 0
     @ObservationIgnored var onGesture: ((HoverGesture) -> Void)?
     /// 스와이프 방향이 반대로 잡히면 설정에서 켬
     @ObservationIgnored var flipped = UserDefaults.standard.bool(forKey: "apex.hover.flip")
 
     @ObservationIgnored private let session = AVCaptureSession()
     @ObservationIgnored private let output = AVCaptureDepthDataOutput()
+    /// 깊이만 달면 프레임이 안 오는 경우가 있어 영상 출력도 붙여 둠 (프레임은 버림)
+    @ObservationIgnored private let videoOutput = AVCaptureVideoDataOutput()
     @ObservationIgnored private let queue = DispatchQueue(label: "apex.depth", qos: .userInteractive)
     @ObservationIgnored private let worker = DepthWorker()
 
@@ -28,26 +37,51 @@ final class TrueDepthHoverController: NSObject, ObservableObject {
 
     func start() {
         guard !running else { return }
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: break
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { ok in
+                Task { @MainActor in if ok { self.start() } else { self.error = "카메라 권한이 없어요. 설정 → DropFill → 카메라를 켜 주세요." } }
+            }
+            return
+        default:
+            error = "카메라 권한이 없어요. 설정 → DropFill → 카메라를 켜 주세요."
+            return
+        }
         guard let device = AVCaptureDevice.default(.builtInTrueDepthCamera, for: .depthData, position: .front),
               let input = try? AVCaptureDeviceInput(device: device) else {
             error = "이 기기에서는 TrueDepth 카메라를 쓸 수 없어요"
             return
         }
         worker.flipped = flipped
-        worker.onSample = { [weak self] present, gesture in
+        worker.onSample = { [weak self] s in
             Task { @MainActor in
                 guard let self else { return }
-                if self.handPresent != present { self.handPresent = present }
-                if let gesture { self.onGesture?(gesture) }
+                if self.handPresent != s.present { self.handPresent = s.present }
+                self.nearestCM = s.nearestCM
+                self.handX = s.x
+                self.frames = s.frames
+                if let g = s.gesture {
+                    self.lastGesture = g
+                    self.gestureCount += 1
+                    self.onGesture?(g)
+                }
             }
         }
         session.beginConfiguration()
-        session.sessionPreset = .vga640x480
+        if session.canSetSessionPreset(.vga640x480) { session.sessionPreset = .vga640x480 }
         session.automaticallyConfiguresApplicationAudioSession = false
         if session.canAddInput(input) { session.addInput(input) }
+        if session.canAddOutput(videoOutput) {
+            videoOutput.alwaysDiscardsLateVideoFrames = true
+            videoOutput.setSampleBufferDelegate(worker, queue: queue)
+            session.addOutput(videoOutput)
+        }
         if session.canAddOutput(output) { session.addOutput(output) }
-        output.isFilteringEnabled = false
+        // 구멍을 메운 깊이 (가까운 손에서 빈 곳이 줄어듦)
+        output.isFilteringEnabled = true
         output.alwaysDiscardsLateDepthData = true
+        output.connection(with: .depthData)?.isEnabled = true
         output.setDelegate(worker, callbackQueue: queue)
         // 가장 작은 깊이 해상도·높은 프레임 (손 위치만 필요)
         if let fmt = device.activeFormat.supportedDepthDataFormats
@@ -76,19 +110,27 @@ final class TrueDepthHoverController: NSObject, ObservableObject {
         }
         running = false
         handPresent = false
+        nearestCM = nil
+        handX = nil
     }
 }
 
 /// 깊이 프레임 처리 (카메라 큐에서만 실행)
-private final class DepthWorker: NSObject, AVCaptureDepthDataOutputDelegate, @unchecked Sendable {
+private final class DepthWorker: NSObject, AVCaptureDepthDataOutputDelegate, AVCaptureVideoDataOutputSampleBufferDelegate,
+                                 @unchecked Sendable {
+    struct Sample { var present: Bool; var x: Double?; var nearestCM: Int?; var frames: Int; var gesture: HoverGesture? }
+
     var flipped = false
-    var onSample: ((Bool, HoverGesture?) -> Void)?
+    var onSample: ((Sample) -> Void)?
     private var detector = HoverGestureDetector()
-    private var lastPresent = false
+    private var tracker = HoverPresenceTracker()
+    private var lastReport = 0.0
+    private var frames = 0
     private let start = Date()
 
     func depthDataOutput(_ output: AVCaptureDepthDataOutput, didOutput depthData: AVDepthData,
                          timestamp: CMTime, connection: AVCaptureConnection) {
+        frames += 1
         let d = depthData.depthDataType == kCVPixelFormatType_DepthFloat32
             ? depthData : depthData.converting(toDepthDataType: kCVPixelFormatType_DepthFloat32)
         let map = d.depthDataMap
@@ -97,33 +139,32 @@ private final class DepthWorker: NSObject, AVCaptureDepthDataOutputDelegate, @un
         guard let base = CVPixelBufferGetBaseAddress(map) else { return }
         let w = CVPixelBufferGetWidth(map), h = CVPixelBufferGetHeight(map)
         let row = CVPixelBufferGetBytesPerRow(map)
-        var hits = 0, sumRow = 0.0, samples = 0
         let step = max(2, w / 80)
+        var points: [(z: Float, y: Int)] = []
+        points.reserveCapacity((w / step + 1) * (h / step + 1))
+        var samples = 0
         for y in stride(from: 0, to: h, by: step) {
             let line = base.advanced(by: y * row).assumingMemoryBound(to: Float32.self)
             for x in stride(from: 0, to: w, by: step) {
                 samples += 1
                 let z = line[x]
-                if z.isFinite && z >= 0.08 && z <= 0.25 {
-                    hits += 1
-                    sumRow += Double(y)
-                }
+                if z.isFinite && z > 0.05 && z < 0.60 { points.append((z, y)) }
             }
         }
-        // 세로로 든 폰: 센서의 세로축(행)이 화면의 가로축
-        let present = samples > 0 && Double(hits) / Double(samples) > 0.02
-        var x: Double?
-        if present {
-            let v = sumRow / Double(hits) / Double(max(h - 1, 1))
-            x = flipped ? 1 - v : v
-        }
         let t = Date().timeIntervalSince(start)
+        let r = tracker.feed(t: t, points: points.map { (Double($0.z), Double($0.y) / Double(max(h - 1, 1))) },
+                             samples: samples)
+        // 세로로 든 폰: 센서의 세로축(행)이 화면의 가로축
+        let x = r.present ? (flipped ? 1 - r.x : r.x) : nil
         let g = detector.feed(t: t, x: x)
-        if present != lastPresent || g != nil {
-            lastPresent = present
-            onSample?(present, g)
+        // 화면 갱신은 1초에 10번까지만 (제스처는 바로)
+        if g != nil || t - lastReport > 0.1 {
+            lastReport = t
+            onSample?(Sample(present: r.present, x: x, nearestCM: r.nearest.map { Int($0 * 100) }, frames: frames, gesture: g))
         }
     }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {}
 }
 
 /// 폰을 매트리스에 두면 100Hz 흔들림에서 실제 움직임 속도(BPM)를 잼
