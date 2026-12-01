@@ -225,13 +225,20 @@ struct ABLoopPlayerView: View {
 
             Spacer()
 
+            // 버튼 모양은 AVPlayer 실제 상태를 따름: 준비 중이면 불러오는 표시, 멈춰 있으면 항상 재생 버튼
             Button { m.toggle(); scheduleHide() } label: {
-                Image(systemName: m.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 30, weight: .semibold))
-                    .frame(width: 76, height: 76)
+                ZStack {
+                    if m.display == .loading {
+                        ProgressView().controlSize(.large).tint(.white)
+                    } else {
+                        Image(systemName: m.display == .playing ? "pause.fill" : "play.fill")
+                            .font(.system(size: 30, weight: .semibold))
+                    }
+                }
+                .frame(width: 76, height: 76)
             }
             .glassEffect(.regular.interactive(), in: .circle)
-            .accessibilityLabel(m.isPlaying ? "일시정지" : "재생")
+            .accessibilityLabel(m.display == .paused ? "재생" : "일시정지")
 
             Spacer()
 

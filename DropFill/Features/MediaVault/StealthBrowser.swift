@@ -466,6 +466,8 @@ struct StealthBrowserView: View {
     @State private var sheet: Sheet?
     @State private var address = ""
     @State private var confirmBurn = false
+    /// ⋯ 더 보기 판 (시스템 Menu 대신 직접 그림)
+    @State private var showMore = false
     @FocusState private var editing: Bool
     private let start: URL?
     private let startSite: BookmarkSite?
@@ -551,8 +553,18 @@ struct StealthBrowserView: View {
                         .transition(.opacity)
                 }
             }
+            // ⋯ 판이 열려 있으면 웹을 살짝 어둡게 덮고, 아무 데나 누르면 닫힘
+            .overlay {
+                if showMore {
+                    Color.black.opacity(0.35).ignoresSafeArea()
+                        .contentShape(.rect)
+                        .onTapGesture { showMore = false }
+                        .transition(.opacity)
+                }
+            }
             .overlay(alignment: .bottom) {
                 VStack(spacing: 8) {
+                    if showMore { morePanel(m).transition(.scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity)) }
                     if editing { quickAccess(m).transition(.move(edge: .bottom).combined(with: .opacity)) }
                     if m.compact && !editing { compactBar(m) } else { addressBar(m) }
                 }
@@ -562,7 +574,12 @@ struct StealthBrowserView: View {
             .animation(.snappy, value: m.toast)
             .animation(.snappy(duration: 0.22), value: m.compact)
             .animation(.snappy(duration: 0.22), value: editing)
-            .onChange(of: m.compact, initial: true) { _, c in m.setBottomInset(c ? 64 : 126) }
+            .animation(.snappy(duration: 0.2), value: showMore)
+            .onChange(of: m.compact, initial: true) { _, c in
+                m.setBottomInset(c ? 64 : 126)
+                if c { showMore = false }
+            }
+            .onChange(of: editing) { _, on in if on { showMore = false } }
     }
 
     // MARK: 아래 유리 주소창
@@ -594,26 +611,7 @@ struct StealthBrowserView: View {
                     Image(systemName: m.webView.url?.scheme == "https" ? "lock.fill" : "globe")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(AppTheme.neonAmber)
-                    TextField("검색 또는 주소 입력", text: $address)
-                        .focused($editing)
-                        .keyboardType(.webSearch)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.go)
-                        .foregroundStyle(AppTheme.textPrimary)
-                        .font(.system(size: 16, weight: .medium))
-                        .onSubmit { m.go(address); editing = false }
-                        .onChange(of: editing) { _, on in address = on ? m.urlText : "" }
-                        .overlay(alignment: .leading) {
-                            if !editing {
-                                Text(verbatim: m.host.isEmpty ? "검색 또는 주소 입력" : m.host.replacingOccurrences(of: "www.", with: ""))
-                                    .font(.system(size: 16, weight: .semibold))
-                                    .foregroundStyle(m.host.isEmpty ? AppTheme.textTertiary : AppTheme.textPrimary)
-                                    .lineLimit(1)
-                                    .allowsHitTesting(false)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        }
+                    addressField(m)
                     if editing {
                         Button("취소") { editing = false }.foregroundStyle(AppTheme.textSecondary)
                     } else {
@@ -621,11 +619,6 @@ struct StealthBrowserView: View {
                             Image(systemName: "shield.lefthalf.filled").font(.system(size: 13))
                                 .foregroundStyle(AppTheme.neonGreen).accessibilityLabel("광고 차단 켜짐")
                         }
-                        Button { toggleFavorite(m) } label: {
-                            Image(systemName: bookmark(m)?.isFavorite == true ? "star.fill" : "star")
-                                .foregroundStyle(AppTheme.neonAmber)
-                        }
-                        .accessibilityLabel(bookmark(m)?.isFavorite == true ? "즐겨찾기 해제" : "즐겨찾기 추가")
                         Button { if m.isLoading { m.webView.stopLoading() } else { m.webView.reload() } } label: {
                             Image(systemName: m.isLoading ? "xmark" : "arrow.clockwise").foregroundStyle(AppTheme.textSecondary)
                         }
@@ -635,13 +628,17 @@ struct StealthBrowserView: View {
                 .padding(.horizontal, 14)
                 .frame(height: 46)
                 .glassEffect(.regular.interactive(), in: .capsule)
+                // ⋯ 판이 떠 있는 동안 주소칸이 터치를 가로채지 않게
+                .allowsHitTesting(!showMore)
 
                 if !editing {
                     HStack(spacing: 0) {
                         barButton("chevron.left", "뒤로", enabled: m.canGoBack) { m.webView.goBack() }
                         barButton("chevron.right", "앞으로", enabled: m.canGoForward) { m.webView.goForward() }
-                        // 즐겨찾기 목록은 ⋯ 메뉴를 거치지 않고 한 번에 열리게 아래 줄에 바로 둠
-                        barButton("book", "즐겨찾기 목록", color: AppTheme.neonAmber) { sheet = .favorites }
+                        // 즐겨찾기 버튼 하나: 목록을 열고, 그 안 '지금 페이지'에서 추가·해제. 지금 페이지가 즐겨찾기면 별을 채움
+                        let fav = bookmark(m)?.isFavorite == true
+                        barButton(fav ? "star.fill" : "star", fav ? "즐겨찾기 (지금 페이지 추가됨)" : "즐겨찾기",
+                                  color: AppTheme.neonAmber) { sheet = .favorites }
                         barButton(vpn.isOn ? "checkmark.shield.fill" : "shield", "VPN 목록",
                                   color: vpn.isOn ? AppTheme.neonGreen : AppTheme.textPrimary) { sheet = .vpn }
                         if !m.detected.isEmpty {
@@ -650,7 +647,7 @@ struct StealthBrowserView: View {
                                 sheet = .media
                             }
                         }
-                        Button { m.captureSnapshot(); sheet = .tabs } label: {
+                        Button { showMore = false; m.captureSnapshot(); sheet = .tabs } label: {
                             Text(verbatim: "\(tabs.tabs.count)")
                                 .font(.system(size: 13, weight: .bold).monospacedDigit())
                                 .frame(width: 24, height: 22)
@@ -661,22 +658,13 @@ struct StealthBrowserView: View {
                         .buttonStyle(.plain)
                         .foregroundStyle(AppTheme.textPrimary)
                         .accessibilityLabel("탭 \(tabs.tabs.count)개")
-                        Menu {
-                            Button { tabs.open() } label: { Label("새 탭", systemImage: "plus.square.on.square") }
-                            Button { present(.favorites) } label: { Label("즐겨찾기", systemImage: "star") }
-                            Button { present(.history) } label: { Label("방문 기록", systemImage: "clock.arrow.circlepath") }
-                            Divider()
-                            Button(role: .destructive) { Task { await afterMenuCloses(); confirmBurn = true } } label: {
-                                Label("기록·쿠키 모두 지우기", systemImage: "flame")
-                            }
-                            Divider()
-                            Button { tabs.persist(); dismiss() } label: { Label("브라우저 나가기", systemImage: "rectangle.portrait.and.arrow.right") }
-                        } label: {
-                            Image(systemName: "ellipsis.circle").font(.system(size: 18, weight: .semibold))
-                                .frame(maxWidth: .infinity, minHeight: 36)
+                        Button { showMore.toggle() } label: {
+                            Image(systemName: showMore ? "xmark.circle.fill" : "ellipsis.circle").font(.system(size: 18, weight: .semibold))
+                                .frame(maxWidth: .infinity, minHeight: 36).contentShape(.rect)
                         }
+                        .buttonStyle(.plain)
                         .foregroundStyle(AppTheme.textPrimary)
-                        .accessibilityLabel("더 보기")
+                        .accessibilityLabel(showMore ? "더 보기 닫기" : "더 보기")
                     }
                     .frame(height: 44)
                     .glassEffect(.regular.interactive(), in: .capsule)
@@ -686,21 +674,95 @@ struct StealthBrowserView: View {
         .padding(.horizontal, 12)
     }
 
-    /// ⋯ 메뉴가 닫히는 애니메이션 중에 시트를 띄우면 무시돼서 한 번에 안 열리던 문제 → 메뉴가 닫힌 뒤 띄움
-    private func afterMenuCloses() async {
-        try? await Task.sleep(for: .milliseconds(400))
+    /// 주소칸: 포커스가 없을 땐 현재 주소(비어 있으면 안내 문구) 글자 하나만, 누르면 입력칸으로 바뀜.
+    /// 입력칸은 포커스를 받으려고 늘 자리에 있지만 포커스가 없으면 완전히 숨겨서, 안내 문구·입력값·주소가 겹쳐 그려지지 않음
+    private func addressField(_ m: StealthBrowserModel) -> some View {
+        ZStack(alignment: .leading) {
+            TextField("", text: $address,
+                      prompt: Text(verbatim: "검색 또는 주소 입력").foregroundStyle(AppTheme.textTertiary))
+                .focused($editing)
+                .keyboardType(.webSearch)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.go)
+                .foregroundStyle(AppTheme.textPrimary)
+                .font(.system(size: 16, weight: .medium))
+                .onSubmit { m.go(address); editing = false }
+                .onChange(of: editing) { _, on in
+                    // 포커스가 들어오면 지금 주소를 채워 둠 (주소 글자를 눌러 들어오면 이미 채워져 있음)
+                    if on { if address.isEmpty { address = m.urlText } } else { address = "" }
+                }
+                // 숨겨도 자리에 있어야 포커스를 줄 수 있음. 숨긴 동안 터치는 위의 주소 글자 버튼이 받음
+                .opacity(editing ? 1 : 0)
+                .accessibilityHidden(!editing)
+            if !editing {
+                Button {
+                    address = m.urlText
+                    editing = true
+                } label: {
+                    Text(verbatim: m.host.isEmpty ? "검색 또는 주소 입력" : m.host.replacingOccurrences(of: "www.", with: ""))
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(m.host.isEmpty ? AppTheme.textTertiary : AppTheme.textPrimary)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("주소 입력")
+                .accessibilityValue(m.host)
+            }
+        }
+        // 바뀔 때 교차 페이드로 두 글자가 잠깐 겹치지 않게 애니메이션 없이 한 번에 바꿈
+        .transaction { $0.animation = nil }
     }
 
-    private func present(_ s: Sheet) {
-        Task {
-            await afterMenuCloses()
-            sheet = s
+    /// ⋯ 더 보기 판. 예전 시스템 Menu는 '즐겨찾기' 항목이 아래 주소칸 바로 위에 겹쳐 떠서 눌러도 반응이 없었음
+    /// (메뉴가 열린 상태를 앱이 알 수 없어 주소칸 터치를 막을 수도 없었음) → 앱이 직접 그리고, 떠 있는 동안 주소칸 터치를 막음.
+    /// 메뉴 닫힘 애니메이션이 없으니 시트도 바로 띄움 (예전 0.4초 지연 불필요)
+    private func morePanel(_ m: StealthBrowserModel) -> some View {
+        VStack(spacing: 0) {
+            moreRow("plus.square.on.square", "새 탭") { tabs.open() }
+            Hairline()
+            moreRow("star", "즐겨찾기", color: AppTheme.neonAmber) { sheet = .favorites }
+            Hairline()
+            moreRow("clock.arrow.circlepath", "방문 기록") { sheet = .history }
+            Hairline()
+            moreRow("flame", "기록·쿠키 모두 지우기", color: AppTheme.neonCrimson) { confirmBurn = true }
+            Hairline()
+            moreRow("rectangle.portrait.and.arrow.right", "브라우저 나가기") { tabs.persist(); dismiss() }
         }
+        .padding(.vertical, 4)
+        .frame(width: 250)
+        .glassEffect(.regular, in: .rect(cornerRadius: 22))
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.horizontal, 12)
+    }
+
+    private func moreRow(_ icon: String, _ title: String, color: Color = AppTheme.textPrimary,
+                         action: @escaping () -> Void) -> some View {
+        Button {
+            showMore = false
+            action()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(.system(size: 16, weight: .semibold)).frame(width: 22)
+                Text(verbatim: title).font(.system(size: 16, weight: .medium))
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(color)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 46)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 
     private func barButton(_ icon: String, _ label: String, enabled: Bool = true, color: Color = AppTheme.textPrimary,
                            action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            showMore = false
+            action()
+        } label: {
             Image(systemName: icon).font(.system(size: 18, weight: .semibold))
                 .frame(maxWidth: .infinity, minHeight: 36).contentShape(Rectangle())
         }
@@ -750,21 +812,6 @@ struct StealthBrowserView: View {
     static func sameSite(_ a: URL, _ b: URL) -> Bool {
         a.host?.lowercased().replacingOccurrences(of: "www.", with: "") == b.host?.lowercased().replacingOccurrences(of: "www.", with: "")
             && a.path.trimmingCharacters(in: CharacterSet(charactersIn: "/")) == b.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-    }
-
-    private func toggleFavorite(_ m: StealthBrowserModel) {
-        guard let u = m.webView.url else { return }
-        if let b = bookmark(m) {
-            b.isFavorite.toggle()
-            m.flash(b.isFavorite ? "즐겨찾기에 추가했어요" : "즐겨찾기에서 뺐어요")
-        } else {
-            let b = BookmarkSite(title: m.title.isEmpty ? (u.host ?? "사이트") : m.title, urlString: u.absoluteString)
-            b.isFavorite = true
-            b.sortOrder = (sites.map(\.sortOrder).max() ?? 0) + 1
-            ctx.insert(b)
-            m.flash("즐겨찾기에 추가했어요")
-        }
-        try? ctx.save()
     }
 
     private func vpnGate(_ url: URL, _ m: StealthBrowserModel) -> some View {
@@ -932,9 +979,55 @@ private struct FavoritesSheet: View {
         }
     }
 
+    /// 지금 보고 있는 페이지의 저장된 항목
+    private var currentSite: BookmarkSite? {
+        guard let u = current else { return nil }
+        return sites.first { $0.url.map { StealthBrowserView.sameSite($0, u) } ?? false }
+    }
+
+    /// 지금 페이지 즐겨찾기 추가·해제 (예전 주소창 ★ 버튼 기능)
+    private func toggleCurrent(_ u: URL) {
+        if let b = currentSite {
+            b.isFavorite.toggle()
+        } else {
+            let b = BookmarkSite(title: title.isEmpty ? (u.host ?? "사이트") : title, urlString: u.absoluteString)
+            b.isFavorite = true
+            b.sortOrder = (sites.map(\.sortOrder).max() ?? 0) + 1
+            ctx.insert(b)
+        }
+        try? ctx.save()
+    }
+
     var body: some View {
         NavigationStack {
             List {
+                if let u = current {
+                    let fav = currentSite?.isFavorite == true
+                    Section {
+                        HStack(spacing: 12) {
+                            Image(systemName: fav ? "star.fill" : "star")
+                                .font(.headline).foregroundStyle(AppTheme.neonAmber)
+                                .frame(width: 34, height: 34)
+                                .background(AppTheme.bgElevated2, in: .rect(cornerRadius: 9))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: title.isEmpty ? (u.host ?? u.absoluteString) : title)
+                                    .foregroundStyle(AppTheme.textPrimary).lineLimit(1)
+                                Text(verbatim: u.host ?? u.absoluteString).font(.caption)
+                                    .foregroundStyle(AppTheme.textSecondary).lineLimit(1)
+                            }
+                            Spacer()
+                            Button { toggleCurrent(u) } label: {
+                                Text(verbatim: fav ? "해제" : "추가").font(.subheadline.weight(.semibold))
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(AppTheme.neonAmber)
+                            .accessibilityLabel(fav ? "지금 페이지 즐겨찾기 해제" : "지금 페이지 즐겨찾기 추가")
+                        }
+                        .listRowBackground(AppTheme.bgElevated)
+                    } header: {
+                        Text(verbatim: "지금 페이지")
+                    }
+                }
                 Section {
                     ChipPicker(options: categories, selection: $category, title: { $0 }, color: AppTheme.neonAmber)
                         .listRowBackground(Color.clear)
@@ -977,7 +1070,7 @@ private struct FavoritesSheet: View {
                     }
                 } footer: {
                     MicroCaption(sites.isEmpty
-                                 ? "아직 없어요. 주소창 옆 ★로 지금 페이지를 추가해요."
+                                 ? "아직 없어요. 위 '지금 페이지'의 추가를 눌러 넣어요."
                                  : "길게 눌러 끌면 순서가 바뀌어요. 왼쪽으로 밀면 삭제, 오른쪽으로 밀면 즐겨찾기.")
                 }
             }

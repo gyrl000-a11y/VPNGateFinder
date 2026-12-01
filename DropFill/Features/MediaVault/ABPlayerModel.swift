@@ -34,7 +34,12 @@ final class ABPlayerModel: ObservableObject {
     /// 실제 재생 위치 (매 틱 갱신, 화면 갱신 안 함)
     @ObservationIgnored private var exactTime = 0.0
     private(set) var duration = 0.0
-    private(set) var isPlaying = false
+    /// 화면용 재생 상태: AVPlayer의 실제 상태(timeControlStatus)를 따른다 (멈춰 있는데 일시정지 버튼이 뜨지 않게)
+    private(set) var display: PlaybackSync.Display = .paused
+    /// 실제로 재생 중인지 (화면·페이스 메이커 음악 맞춤용)
+    var isPlaying: Bool { display == .playing }
+    /// 사용자가 재생을 원하는지 (재생 의도). 아이템 준비·탐색이 끝나면 이 값을 보고 play()를 다시 넣음
+    @ObservationIgnored private(set) var wantsPlay = false
     private(set) var title = ""
     var loop: ClosedRange<Double>?
     var aMark: Double?
@@ -60,6 +65,10 @@ final class ABPlayerModel: ObservableObject {
     @ObservationIgnored private var reelRecent: [UUID] = []
     @ObservationIgnored private(set) var currentClip: PlayableClip?
     @ObservationIgnored private var breathTask: Task<Void, Never>?
+    @ObservationIgnored private var statusObs: NSKeyValueObservation?
+    @ObservationIgnored private var itemObs: NSKeyValueObservation?
+    /// 아이템이 준비되기 전에 들어온 탐색 위치 (준비되면 그때 이동)
+    @ObservationIgnored private var pendingSeek: Double?
 
     init(mode: Mode, context: ModelContext) {
         self.mode = mode
@@ -70,10 +79,14 @@ final class ABPlayerModel: ObservableObject {
         MediaPrivacy.prepareVaultPlayback()
         muted = SpeakerGuard.shared.startMuted
         player.isMuted = muted
-        player.automaticallyWaitsToMinimizeStalling = false   // 기기 안 파일: 버퍼링 대기 없이 바로 재생
+        // automaticallyWaitsToMinimizeStalling은 기본값(true) 그대로: false면 준비 전 play()가 씹혀 첫 장면에서 멈춤
         if let t = (try? context.fetch(FetchDescriptor<TrainerSettings>()))?.first {
             cooldownSec = t.cooldownSec
             TrainingCue.apply(t)
+        }
+        // 실제 재생 상태가 바뀌면 화면 버튼을 맞춤
+        statusObs = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] _, _ in
+            Task { @MainActor in self?.syncStatus() }
         }
         observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.05, preferredTimescale: 600),
                                                   queue: .main) { [weak self] t in
@@ -92,7 +105,10 @@ final class ABPlayerModel: ObservableObject {
     func stop() {
         player.pause()
         saveHeatmap()
+        wantsPlay = false
         breathTask?.cancel()
+        statusObs?.invalidate(); statusObs = nil
+        itemObs?.invalidate(); itemObs = nil
         if let o = observer { player.removeTimeObserver(o); observer = nil }
     }
 
@@ -108,7 +124,14 @@ final class ABPlayerModel: ObservableObject {
         lastBucket = -1
         peakIndex = 0
         let item = AVPlayerItem(url: url)
+        pendingSeek = nil
         player.replaceCurrentItem(with: item)
+        // 준비가 끝나면(.readyToPlay) 미뤄 둔 탐색을 하고, 재생 의도가 있으면 play()를 한 번 더 넣음
+        itemObs = item.observe(\.status, options: [.initial, .new]) { [weak self] it, _ in
+            guard it.status == .readyToPlay else { return }
+            let id = ObjectIdentifier(it)
+            Task { @MainActor in self?.itemBecameReady(id) }
+        }
         loadHeatmap(id)
         loadClips(id)
         Task {
@@ -145,16 +168,62 @@ final class ABPlayerModel: ObservableObject {
 
     // MARK: 재생
 
-    func play() { player.play(); applyRate(); isPlaying = true }
-    func pause() { player.pause(); isPlaying = false }
-    func toggle() { isPlaying ? pause() : play() }
+    func play() {
+        // 한 영상 모드에서 끝까지 본 뒤 재생을 누르면 처음부터
+        if case .single = mode, loop == nil, duration > 0, exactTime >= duration - 0.2 { seek(0, record: false) }
+        wantsPlay = true
+        player.defaultRate = currentRate
+        player.play()
+        syncStatus()
+    }
+
+    func pause() {
+        wantsPlay = false
+        player.pause()
+        syncStatus()
+    }
+
+    /// 화면에 보이는 상태 기준으로 뒤집음 (의도만 true로 남아 멈춰 있을 때 눌러도 바로 재생)
+    func toggle() { PlaybackSync.toggledIntent(display) ? play() : pause() }
 
     /// 길게 눌렀을 때 배속 (2배는 너무 빨라서 1.5배)
     static let boostRate: Double = 1.5
 
+    private var currentRate: Float { boost ? Float(Self.boostRate) : 1.0 }
+
     private func applyRate() {
-        guard isPlaying || player.rate > 0 else { return }
-        player.rate = boost ? Float(Self.boostRate) : 1.0
+        player.defaultRate = currentRate
+        guard wantsPlay else { return }
+        player.rate = currentRate
+    }
+
+    /// 관찰 Task가 늦게 와도 어긋나지 않게 항상 지금 상태를 다시 읽음
+    private func syncStatus() {
+        let st = player.timeControlStatus
+        // 실제로 돌던 영상이 밖의 이유(파일 끝·시스템 중단)로 멈추면 재생 의도도 내림 → 나중에 저절로 다시 재생되지 않게
+        if PlaybackSync.externallyStopped(wasPlaying: display == .playing, wantsPlay: wantsPlay, status: st) { wantsPlay = false }
+        let d = PlaybackSync.display(wantsPlay: wantsPlay, status: st)
+        if d != display { display = d }
+    }
+
+    private var itemReady: Bool { player.currentItem?.status == .readyToPlay }
+
+    /// 준비·탐색이 끝난 뒤: 재생 의도가 있는데 실제로 안 돌고 있으면 play()를 다시 넣음
+    private func ensurePlaying() {
+        guard PlaybackSync.needsKick(wantsPlay: wantsPlay, itemReady: itemReady, status: player.timeControlStatus) else { return }
+        player.defaultRate = currentRate
+        player.play()
+        syncStatus()
+    }
+
+    private func itemBecameReady(_ id: ObjectIdentifier) {
+        guard let cur = player.currentItem, ObjectIdentifier(cur) == id else { return }   // 그새 다른 영상으로 바뀜
+        if let t = pendingSeek {
+            pendingSeek = nil
+            seek(t, record: false)   // 탐색이 끝나면 ensurePlaying
+        } else {
+            ensurePlaying()
+        }
     }
 
     /// 지금 재생 중인 영상 파일과 id (페이스 메이커 음악 BPM 분석용)
@@ -172,17 +241,22 @@ final class ABPlayerModel: ObservableObject {
         let target = max(0, duration > 0 ? min(t, duration - 0.1) : t)
         if record { HeatmapMath.record(HeatmapMath.bucket(for: target), into: &buckets) }  // 반복 탐색도 누적
         lastBucket = HeatmapMath.bucket(for: target)
-        player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
         exactTime = target
         currentTime = target
+        // 준비 전 탐색은 무시될 수 있어서 준비가 끝난 뒤로 미룸
+        guard itemReady else { pendingSeek = target; return }
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
+            // 연달아 탐색하면 앞의 것은 finished=false로 끝남 → 마지막 탐색 뒤에만 재생 보장
+            guard finished else { return }
+            Task { @MainActor in self?.ensurePlaying() }
+        }
     }
 
     private func tick(_ t: Double) {
         guard t.isFinite else { return }
         exactTime = t
         if abs(t - currentTime) >= 0.1 { currentTime = t }
-        let playing = player.rate > 0
-        if playing != isPlaying { isPlaying = playing }
+        // 재생 상태는 timeControlStatus 관찰로만 바꿈 (여기서 rate로 바꾸면 준비 전에 재생 의도가 사라짐)
         if isPlaying {
             let b = HeatmapMath.bucket(for: t)
             if b != lastBucket {

@@ -41,7 +41,10 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 - 앱 전체 `.preferredColorScheme(.dark)`. 탭 막대는 시스템 `Tab` API, 선택 색은 탭별 포인트 색. Supreme·Palace 탭이 보일 때만 탭 막대가 스크롤해도 작아지지 않게 `.never`, 개인·설정 탭은 `.onScrollDown` (사용자 요청).
 - 웹 화면(Supreme·Palace·스텔스 브라우저)은 시계·배터리 줄 밑까지 깐다: `ignoresSafeArea(edges: .top)` + `scrollView.contentInsetAdjustmentBehavior = .always`로 처음엔 그 아래에서 시작, 위로 넘기면 그 공간까지 씀. 위 띠는 웹 위에 뜬 유리이고, 띠 높이만큼 **안전 영역**을 늘린다(`InsetWebContainer`의 `additionalSafeAreaInsets`). WebKit은 `contentInset`이 아니라 안전 영역으로 가려진 곳을 계산하므로, 이래야 페이지 맨 위 고정 장바구니·메뉴 막대가 띠에 가리지 않는다. 글씨가 보이게 `StatusBarShade`(창의 안전 영역 높이로 덮음). 띠를 접으면 안전 영역이 줄어드니 '맨 위' 판단은 펼친 상태 여백(`shownTopInset`)으로 하고, 접기·펼치기 직후 0.3초는 다시 바꾸지 않는다(깜빡임 방지).
 - 드랍 카운트다운(`DropClock.swift`): 알림을 켠 사이트는 드랍 24시간 전 ~ 시작 10분 뒤까지 위 띠 아래에 표시. 시각은 사이트 응답 `Date` 헤더 6개로 기기 시계 오차를 잰 **서버 시간**(`ServerTimeMath.estimate`, 구간 겹치기 ±0.2초 안팎). 10분 안이면 막대를 접어도 보임. 새로고침·대기열 우회는 하지 않는다.
-- ⋯ 메뉴에서 시트를 바로 띄우면 메뉴가 닫히는 중이라 무시된다 → 0.4초 뒤에 띄움 (`present(_:)`). 즐겨찾기 목록은 아래 버튼 줄(책 아이콘)에서도 바로 연다.
+- 스텔스 브라우저 ⋯ 메뉴는 시스템 `Menu`가 아니라 직접 그린 유리 판(`morePanel`, v3.3). 시스템 메뉴는 '즐겨찾기' 항목이 아래 주소칸 위에 겹쳐 떠서 눌러도 반응이 없었고, 메뉴가 열린 걸 앱이 알 수 없어 주소칸 터치를 막을 수도 없었다. 판이 떠 있는 동안 주소칸은 `allowsHitTesting(false)`, 시트는 지연 없이 바로 띄운다.
+- 즐겨찾기 버튼은 아래 줄 ★ 하나(v3.3, 예전 책·별 두 개를 합침): 목록 시트를 열고 맨 위 '지금 페이지'에서 추가·해제. 지금 페이지가 즐겨찾기면 별을 채움.
+- 주소칸(`addressField`): 포커스가 없으면 주소(비면 안내 문구) 글자 버튼 하나만 보이고, TextField는 포커스를 받으려고 자리에만 있고 `opacity(0)`. 바뀔 때 애니메이션 없이 한 번에(교차 페이드로 글자가 겹치지 않게).
+- 영상 재생(보관함 `ABPlayerModel`·피드 `ShortsPlayerPool`, v3.3): `automaticallyWaitsToMinimizeStalling`은 기본값(true) 그대로 (false면 준비 전 `play()`가 씹혀 첫 장면에서 멈춤). 재생 **의도**(`wantsPlay`/`paused`)와 **실제 상태**(`timeControlStatus` KVO → `display`)를 나누고, 버튼은 실제 상태를 따른다. 아이템이 `.readyToPlay`가 되거나 탐색이 끝나면(completion `finished`) 의도가 있을 때 `play()`를 한 번 더 넣는다. 준비 전 탐색은 미뤘다가 준비 뒤에. 계산은 `PlaybackSync`(테스트 있음). `isPlaying`은 실제 재생 중일 때만 true.
 - 보관함 플레이어: 왼쪽 위아래 끌기 = 밝기만. 볼륨 끌기는 실수로 소리를 키울 수 있어 없앰.
 - 스피커 무음 안전장치(`SpeakerGuard`, 기본 켬, 보관함 ⋯ 메뉴): 출력이 이어폰(유선·블루투스)이 아니면 보관함 플레이어·세로 피드를 무음으로 시작, 이어폰을 빼면 바로 무음. 플레이어 위 스피커 버튼으로 직접 켤 수 있음.
 - 잠금 화면·제어 센터 '지금 재생 중'에 절대 안 뜨게(`MediaPrivacy`): 보관함·피드는 `.mixWithOthers` 세션(섞이는 세션은 Now Playing 앱이 안 됨) + `AVPlayerLayer`만 씀(`AVPlayerViewController`·`VideoPlayer` 금지). 비활성·백그라운드면 플레이어 멈춤, 스텔스 탭 `pauseAllMediaPlayback`, 백그라운드면 웹 재생 일시 중단 + `nowPlayingInfo = nil` + 대기열 유지(`KeepAlive`)·트레이너 소리가 없을 때만 오디오 세션 끔. 스텔스 브라우저는 PiP·AirPlay 끔, `navigator.mediaSession` 무력화 스크립트.
@@ -52,7 +55,7 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 
 ## 스텔스 브라우저 · 영상 다운로드 (v3.0)
 
-- 열면 바로 Google. 아래 주소창(`AddressInput.resolve`: 주소 모양이면 이동, 아니면 Google 검색), 주소창을 누르면 즐겨찾기 빠른 그리드, ★로 지금 페이지 즐겨찾기.
+- 열면 바로 Google. 아래 주소창(`AddressInput.resolve`: 주소 모양이면 이동, 아니면 Google 검색), 주소창을 누르면 즐겨찾기 빠른 그리드, 아래 줄 ★로 즐겨찾기 목록(지금 페이지 추가·해제).
 - v3.1: **편의 우선**(사용자 요청). `BrowserTabs`(앱 전체 하나): 여러 탭, 새 탭·뒤에서 새 탭, 링크 길게 누르면 앱 안 메뉴(사파리로 안 보냄), target=_blank는 새 탭. 저장소는 `WKWebsiteDataStore(forIdentifier:)` 고정 UUID라 앱을 닫아도 쿠키·캐시·로그인 유지, 탭 주소도 되살림. `BrowserHistory`(Application Support/Browser/history.json, 3000개). '기록·쿠키 모두 지우기'만 전부 지움.
 - 위쪽 내비게이션 막대는 숨기고 아래 유리(`glassEffect`) 주소창 + 버튼 줄. 손으로 아래로 넘기면 주소만 보이는 작은 캡슐로 접힘. 웹 아래 여백은 `scrollView.contentInset`으로 맞춤.
 - 영상 목록: 포스터/첫 장면 썸네일, 파일 이름(`displayName`), 화질 높은 순 → 용량 → 새로 찾은 순, 20초 안에 찾은 건 '새로'.

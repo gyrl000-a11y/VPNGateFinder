@@ -50,11 +50,19 @@ final class ShortsPlayerPool: ObservableObject {
     /// 준비된 플레이어가 바뀌면 그 칸만 다시 그리도록 추적
     private var slots: [Int: AVPlayer] = [:]
     @ObservationIgnored private var observers: [Int: Any] = [:]
+    /// 칸마다 아이템 준비(.readyToPlay) 관찰: 준비되면 구간 시작으로 탐색 → 탐색이 끝나면 지금 칸이면 재생
+    @ObservationIgnored private var readyObs: [Int: NSKeyValueObservation] = [:]
     @ObservationIgnored private var items: [PlayableClip] = []
     private(set) var current = 0
     var loopClip = true
     var muted = false { didSet { slots.values.forEach { $0.isMuted = muted } } }
-    var boost = false { didSet { if let p = slots[current], p.rate > 0 { p.rate = boost ? Float(ABPlayerModel.boostRate) : 1 } } }
+    var boost = false {
+        didSet {
+            slots.values.forEach { $0.defaultRate = rate }   // play()가 이 배속으로 시작
+            if !paused, let p = slots[current], p.timeControlStatus != .paused { p.rate = rate }
+        }
+    }
+    private var rate: Float { boost ? Float(ABPlayerModel.boostRate) : 1 }
     private(set) var paused = false
     @ObservationIgnored var onAdvance: (() -> Void)?
     /// 현재 칸 기준으로 미리 준비해 둘 앞뒤 칸 수
@@ -77,32 +85,60 @@ final class ShortsPlayerPool: ObservableObject {
         for k in Array(slots.keys) where abs(k - i) > Self.window { release(k) }
         for k in (i - Self.window)...(i + Self.window) where items.indices.contains(k) && slots[k] == nil { prepare(k) }
         for (k, p) in slots where k != i { p.pause() }
-        if let p = slots[i] {
-            let c = items[i]
-            p.seek(to: CMTime(seconds: c.start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-            if !paused { p.play(); p.rate = boost ? Float(ABPlayerModel.boostRate) : 1 }
-        }
+        // 준비가 끝난 칸이면 지금 탐색하고, 아직이면 준비 관찰(itemReady)이 탐색·재생을 맡음
+        if let p = slots[i], p.currentItem?.status == .readyToPlay { seekToStart(i) }
     }
 
     private func prepare(_ k: Int) {
         let c = items[k]
-        let p = AVPlayer(playerItem: AVPlayerItem(url: c.fileURL))
+        let item = AVPlayerItem(url: c.fileURL)
+        let p = AVPlayer(playerItem: item)
         p.isMuted = muted
         p.allowsExternalPlayback = false
-        p.automaticallyWaitsToMinimizeStalling = false   // 기기 안 파일이라 버퍼링 대기 없이 바로
-        p.seek(to: CMTime(seconds: c.start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        p.defaultRate = rate
+        // automaticallyWaitsToMinimizeStalling은 기본값(true): false면 준비 전 play()가 씹혀 첫 장면에서 멈춤
+        // 준비 전 탐색은 무시될 수 있어서 준비가 끝난 뒤에 구간 시작으로 이동
+        readyObs[k] = item.observe(\.status, options: [.initial, .new]) { [weak self] it, _ in
+            guard it.status == .readyToPlay else { return }
+            let id = ObjectIdentifier(it)
+            Task { @MainActor in self?.itemReady(k, id) }
+        }
         observers[k] = p.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.05, preferredTimescale: 600), queue: .main) { [weak self] t in
             MainActor.assumeIsolated { self?.tick(k, CMTimeGetSeconds(t)) }
         }
         slots[k] = p
     }
 
+    private func itemReady(_ k: Int, _ id: ObjectIdentifier) {
+        guard let cur = slots[k]?.currentItem, ObjectIdentifier(cur) == id else { return }   // 그새 해제·교체됨
+        seekToStart(k)
+    }
+
+    /// 구간 시작으로 탐색하고, 탐색이 끝난 뒤에 play() (탐색 중 play()가 씹히지 않게)
+    private func seekToStart(_ k: Int) {
+        guard let p = slots[k], items.indices.contains(k) else { return }
+        let id = ObjectIdentifier(p)
+        p.seek(to: CMTime(seconds: items[k].start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
+            // 연달아 탐색하면 앞의 것은 finished=false → 마지막 탐색 뒤에만 재생
+            guard finished else { return }
+            Task { @MainActor in self?.playIfCurrent(k, id) }
+        }
+    }
+
+    /// 지금 칸이고 멈춤 상태가 아니면 재생 보장
+    private func playIfCurrent(_ k: Int, _ id: ObjectIdentifier) {
+        guard k == current, !paused, let p = slots[k], ObjectIdentifier(p) == id,
+              p.timeControlStatus != .playing else { return }
+        p.defaultRate = rate
+        p.play()
+    }
+
     private func tick(_ k: Int, _ t: Double) {
-        guard k == current, items.indices.contains(k), let p = slots[k] else { return }
+        guard k == current, items.indices.contains(k), slots[k] != nil else { return }
         let c = items[k]
         if t >= c.end {
             if loopClip {
-                p.seek(to: CMTime(seconds: c.start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+                seekToStart(k)
             } else {
                 onAdvance?()
             }
@@ -112,18 +148,23 @@ final class ShortsPlayerPool: ObservableObject {
     private func release(_ k: Int) {
         guard let p = slots[k] else { return }
         if let o = observers.removeValue(forKey: k) { p.removeTimeObserver(o) }
+        readyObs.removeValue(forKey: k)?.invalidate()
         p.pause()
         p.replaceCurrentItem(with: nil)
         slots[k] = nil
     }
 
-    func togglePause() {
-        paused.toggle()
-        if let p = slots[current] { paused ? p.pause() : p.play() }
-    }
+    func togglePause() { paused ? resume() : pause() }
 
     func pause() { paused = true; slots[current]?.pause() }
-    func resume() { paused = false; slots[current]?.play(); if boost { slots[current]?.rate = Float(ABPlayerModel.boostRate) } }
+
+    func resume() {
+        paused = false
+        guard let p = slots[current] else { return }
+        p.defaultRate = rate
+        // 아직 준비 전이면 준비 관찰이 탐색 뒤 재생함 (지금 play()하면 0초부터 돌다가 튐)
+        if p.currentItem?.status == .readyToPlay { p.play() }
+    }
 
     func tearDown() { for k in Array(slots.keys) { release(k) } }
 }
