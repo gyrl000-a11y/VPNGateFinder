@@ -5,8 +5,10 @@ import UserNotifications
 /// 원탭 기록 (다른 모듈에서도 씀)
 @MainActor
 enum LibidoQuickLog {
-    static func record(type: LibidoLog.Kind, score: Int? = nil, at date: Date = Date(), context ctx: ModelContext) {
-        let l = LibidoLog(kind: type, at: date)
+    /// released: 관계 기록에서 사정했는지 (false면 count 0으로 저장해 비축을 깎지 않음)
+    static func record(type: LibidoLog.Kind, score: Int? = nil, released: Bool = true, at date: Date = Date(),
+                       context ctx: ModelContext) {
+        let l = LibidoLog(kind: type, at: date, count: type == .partnerIntimacy && !released ? 0 : 1)
         l.conditionScore = score
         ctx.insert(l)
         try? ctx.save()
@@ -111,7 +113,8 @@ struct LibidoSyncDashboardView: View {
                         }
                         Text(verbatim: r.reason).font(.system(size: 14, weight: .semibold)).foregroundStyle(AppTheme.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(verbatim: "최근 7일 솔로 \(r.weeklySolo)회").font(.system(size: 13)).foregroundStyle(AppTheme.textSecondary)
+                        Text(verbatim: "최근 7일 사정 \(r.weeklyTotal)회 (솔로 \(r.weeklySolo) · 관계 \(r.weeklyTotal - r.weeklySolo))")
+                            .font(.system(size: 13)).foregroundStyle(AppTheme.textSecondary)
                     }
                 }
                 MicroCaption(r.state.detail)
@@ -146,7 +149,8 @@ struct LibidoSyncDashboardView: View {
                     SectionHeaderRow("최근 기록")
                     ForEach(Array(logs.prefix(12))) { l in
                         HStack {
-                            Text(verbatim: l.kind.title + (l.kind == .soloRelease && l.count > 1 ? " \(l.count)회" : ""))
+                            Text(verbatim: l.kind.title + (l.kind == .soloRelease && l.count > 1 ? " \(l.count)회" : "")
+                                 + (l.kind == .partnerIntimacy && !l.released ? " (비사정)" : ""))
                                 .font(AppTheme.label).foregroundStyle(AppTheme.textPrimary)
                             if let s = l.conditionScore {
                                 Text(verbatim: "컨디션 \(s)/5").font(AppTheme.caption).foregroundStyle(AppTheme.textSecondary)
@@ -178,8 +182,8 @@ struct LibidoSyncDashboardView: View {
             }
             .padding(.horizontal, 16).padding(.bottom, 6)
         }
-        .sheet(isPresented: $partnerSheet) { PartnerLogSheet { score in
-            LibidoQuickLog.record(type: .partnerIntimacy, score: score, context: ctx)
+        .sheet(isPresented: $partnerSheet) { PartnerLogSheet { score, released in
+            LibidoQuickLog.record(type: .partnerIntimacy, score: score, released: released, context: ctx)
             tick = Date()
         } }
         .sheet(isPresented: $showSettings) { if let c = cfg { EnergySaveSettingsSheet(config: c) } }
@@ -209,6 +213,7 @@ struct LibidoSyncDashboardView: View {
         case .peakReady: return AppTheme.neonGreen
         case .freeWindow: return AppTheme.textSecondary
         case .sensitivityReset: return AppTheme.neonCyan
+        case .recovery: return AppTheme.neonPink
         }
     }
 }
@@ -219,15 +224,17 @@ extension LibidoState {
         case .energySave: return "에너지 비축"
         case .peakReady: return "실전 피크"
         case .sensitivityReset: return "감도 리셋"
+        case .recovery: return "회복기"
         case .freeWindow: return nil
         }
     }
 }
 
 private struct PartnerLogSheet: View {
-    var onSave: (Int) -> Void
+    var onSave: (Int, Bool) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var score = 4
+    @State private var released = true
 
     var body: some View {
         NavigationStack {
@@ -237,15 +244,20 @@ private struct PartnerLogSheet: View {
                     ChipPicker(options: [1, 2, 3, 4, 5], selection: $score, title: { "\($0)" }, color: AppTheme.neonPink)
                     MicroCaption("1 = 별로, 5 = 최고. 이 점수로 나에게 맞는 비축 시간을 찾아요.")
                 }
+                BentoCard {
+                    ToggleRow(title: "사정했어요", caption: released
+                              ? "비축 시간이 0부터 다시 시작되고, 24시간 '관계 후 회복'으로 바뀌어요."
+                              : "비사정이면 비축 시간은 그대로예요.", isOn: $released, tint: AppTheme.neonPink)
+                }
             }
             .navigationTitle("관계 기록")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("저장") { onSave(score); dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("저장") { onSave(score, released); dismiss() } }
             }
         }
-        .presentationDetents([.height(280)])
+        .presentationDetents([.height(400)])
         .presentationBackground(AppTheme.bgBase)
     }
 }

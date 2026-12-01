@@ -391,7 +391,7 @@ struct ApexSummarySheet: View {
         try? ctx.save()
         if linkLibido {
             let kind: LibidoLog.Kind = engine.mode == .partner ? .partnerIntimacy : (released ? .soloRelease : .soloEdgingOnly)
-            LibidoQuickLog.record(type: kind, context: ctx)
+            LibidoQuickLog.record(type: kind, released: released, context: ctx)
         }
         saved = true
         close()

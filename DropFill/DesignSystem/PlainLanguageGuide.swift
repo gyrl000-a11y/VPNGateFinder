@@ -68,6 +68,9 @@ enum PlainLanguageGuide {
         Entry(term: "실전 피크", category: .libido,
               easy: "비축이 끝나고 파트너 저위험 구간과 겹쳐 컨디션이 가장 좋은 때예요.",
               how: "이때 맞춰 일정을 잡으면 좋아요."),
+        Entry(term: "회복기", category: .libido,
+              easy: "사정한 뒤 몸이 다시 준비되는 시간이에요. 바로 뒤에는 발기·흥분이 잘 안 되는 불응기와 피로가 오고, 정액량·정자 수는 보통 2–3일이면 다시 차요.",
+              how: "관계에서 사정했다고 기록하면 24시간 동안 '관계 후 회복'이 되고, 비축 시간도 0부터 다시 세요. 이때는 솔로를 쉬고 물·잠을 챙겨요."),
 
         // APEX CONTROL
         Entry(term: "BPM", category: .apex,

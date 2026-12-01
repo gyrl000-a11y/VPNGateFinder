@@ -79,7 +79,7 @@ struct ContentView: View {
         }
         .tint(tint)
         // 스크롤하면 탭 막대가 작아져 웹 화면을 넓게 씀 (UI 테스트에선 탭 버튼이 항상 보이게)
-        .tabBarMinimizeBehavior(UITestMode.on ? .never : .onScrollDown)
+        .tabBarMinimizeBehavior(.never)
         .preferredColorScheme(.dark)
         .overlay {
             // 앱 전환기 스냅샷에 개인 탭 내용이 보이지 않게
@@ -94,6 +94,18 @@ struct ContentView: View {
                 UITestMode.loadFixture(into: palace)
             }
         }
+    }
+}
+
+/// 웹이 시계·배터리 줄 밑으로 올라왔을 때 글자가 보이도록 위쪽만 살짝 어둡게
+struct StatusBarShade: View {
+    var body: some View {
+        GeometryReader { g in
+            LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .frame(height: g.safeAreaInsets.top + 10)
+                .ignoresSafeArea(edges: .top)
+        }
+        .allowsHitTesting(false)
     }
 }
 
@@ -114,13 +126,30 @@ struct BrowserScreen: View {
     /// 아래로 스크롤하면 위 상태 띠·아래 막대를 접어 웹을 화면 끝까지 씀 (탭 막대가 작아질 때 같이)
     private var hidden: Bool { model.chromeHidden && model.gate == .none }
 
+    @State private var topBarHeight: CGFloat = 0
+
     var body: some View {
+        // 웹을 시계·배터리 줄 밑까지 깔고, 처음엔 그 아래에서 시작 → 위로 넘기면 그 공간까지 씀 (사파리처럼)
         WebContainer(view: model.container)
+            .ignoresSafeArea(.container, edges: .top)
+            .overlay(alignment: .top) { StatusBarShade() }
+            // 위 상태 띠는 웹 위에 떠 있는 유리. 띠 높이만큼 웹 내용을 아래로 밀어 둠
+            .overlay(alignment: .top) {
+                VStack(spacing: 0) {
+                    if !hidden { statusStrip.transition(.move(edge: .top).combined(with: .opacity)) }
+                    if let banner = model.gate.banner { gateBanner(banner) }
+                }
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { h in
+                    topBarHeight = h
+                    model.setTopInset(h)
+                }
+            }
             .overlay(alignment: .top) {
                 if model.isLoading {
                     ProgressView(value: model.progress)
                         .progressViewStyle(.linear)
                         .tint(accent)
+                        .padding(.top, topBarHeight)
                 }
             }
             // 알림 문구는 웹 영역 안쪽에 띄움 (위 상태 띠와 겹치던 문제)
@@ -131,18 +160,12 @@ struct BrowserScreen: View {
                         .foregroundStyle(AppTheme.textPrimary)
                         .padding(.horizontal, 16).padding(.vertical, 9)
                         .glassEffect(.regular.tint(accent.opacity(0.25)), in: .capsule)
-                        .padding(.top, 12)
+                        .padding(.top, topBarHeight + 12)
                         .transition(.opacity.combined(with: .scale(scale: 0.9)))
                 }
             }
             .overlay(alignment: .bottomTrailing) {
                 if hidden { miniBar.transition(.scale.combined(with: .opacity)) }
-            }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                VStack(spacing: 0) {
-                    if !hidden { statusStrip.transition(.move(edge: .top).combined(with: .opacity)) }
-                    if let banner = model.gate.banner { gateBanner(banner) }
-                }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !hidden { toolbar.transition(.move(edge: .bottom).combined(with: .opacity)) }

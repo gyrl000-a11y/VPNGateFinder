@@ -124,7 +124,7 @@ struct ABLoopPlayerView: View {
         }
     }
 
-    // MARK: 제스처: 좌·우 두 번 탭 ±5초, 길게 누르면 2배속, 좌·우 위아래 드래그로 밝기·볼륨
+    // MARK: 제스처: 좌·우 두 번 탭 ±5초, 2초 길게 누르면 1.5배속, 왼쪽 위아래 드래그로 밝기
 
     private var gestureLayer: some View {
         GeometryReader { geo in
@@ -150,20 +150,15 @@ struct ABLoopPlayerView: View {
             })
             .gesture(
                 DragGesture(minimumDistance: 24)
+                    // 왼쪽 위아래 = 밝기만. 오른쪽 볼륨 끌기는 실수로 소리를 키울 수 있어서 없앰 (볼륨은 옆 버튼으로)
                     .onChanged { v in
-                        guard abs(v.translation.height) > abs(v.translation.width) else { return }
+                        guard left, abs(v.translation.height) > abs(v.translation.width) else { return }
                         if dragStart == nil { dragStart = (currentBrightness(), m.volume) }
                         let delta = -v.translation.height / max(200, height * 0.6)
-                        if left {
-                            setBrightness((dragStart?.brightness ?? 0.5) + delta)
-                        } else {
-                            m.volume = Float(min(1, max(0, Double(dragStart?.volume ?? 1) + delta)))
-                        }
+                        setBrightness((dragStart?.brightness ?? 0.5) + delta)
                     }
                     .onEnded { _ in
-                        if dragStart != nil {
-                            m.flash(left ? "밝기 \(Int(currentBrightness() * 100))%" : "볼륨 \(Int(m.volume * 100))%")
-                        }
+                        if left && dragStart != nil { m.flash("밝기 \(Int(currentBrightness() * 100))%") }
                         dragStart = nil
                     }
             )

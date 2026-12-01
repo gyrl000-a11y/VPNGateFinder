@@ -59,6 +59,8 @@ final class BrowserModel: NSObject, ObservableObject {
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
         webView.isInspectable = true
+        // 시계·배터리 줄 높이만큼 내용을 내려 시작하고, 스크롤하면 그 밑까지 씀
+        webView.scrollView.contentInsetAdjustmentBehavior = .always
 
         container.backgroundColor = .systemBackground
         pin(webView, in: container)
@@ -83,13 +85,23 @@ final class BrowserModel: NSObject, ObservableObject {
         }
     }
 
+    /// 웹 위에 떠 있는 상태 띠 높이만큼 내용을 밀어 둠. 맨 위에 있었으면 새 위치에서도 맨 위로
+    func setTopInset(_ h: CGFloat) {
+        let sv = webView.scrollView
+        guard abs(sv.contentInset.top - h) > 0.5 else { return }
+        let atTop = sv.contentOffset.y <= -sv.adjustedContentInset.top + 2
+        sv.contentInset.top = h
+        sv.verticalScrollIndicatorInsets.top = h
+        if atTop { sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: -sv.adjustedContentInset.top), animated: false) }
+    }
+
     /// 손으로 아래로 넘길 때만 접고, 위로 넘기거나 맨 위면 다시 펼침 (값이 바뀔 때만 써서 화면 갱신 최소화)
     private func scrolled(_ sv: UIScrollView) {
         let y = sv.contentOffset.y
         let dy = y - lastScrollY
         lastScrollY = y
         guard !UITestMode.on else { return }
-        if y <= 8 {
+        if y + sv.adjustedContentInset.top <= 8 {
             if chromeHidden { chromeHidden = false }
             return
         }

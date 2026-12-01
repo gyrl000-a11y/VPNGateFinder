@@ -141,6 +141,8 @@ final class StealthBrowserModel: NSObject, ObservableObject {
                                                              forMainFrameOnly: false, in: .page))
         let wv = WKWebView(frame: .zero, configuration: cfg)
         wv.allowsBackForwardNavigationGestures = true
+        // 시계·배터리 줄 아래에서 시작하고, 스크롤하면 그 밑까지 씀 (사파리처럼)
+        wv.scrollView.contentInsetAdjustmentBehavior = .always
         if let ua = userAgent, !ua.isEmpty { wv.customUserAgent = ua }
         wv.isInspectable = false
         return wv
@@ -521,7 +523,8 @@ struct StealthBrowserView: View {
     private func page(_ m: StealthBrowserModel) -> some View {
         WebContainer(view: m.webView)
             .id(ObjectIdentifier(m.webView))
-            .ignoresSafeArea(.container, edges: .bottom)
+            .ignoresSafeArea(.container, edges: [.top, .bottom])
+            .overlay(alignment: .top) { StatusBarShade() }
             .overlay(alignment: .top) {
                 if m.isLoading {
                     ProgressView(value: m.progress).progressViewStyle(.linear).tint(AppTheme.neonGreen)
@@ -649,10 +652,12 @@ struct StealthBrowserView: View {
                         .accessibilityLabel("탭 \(tabs.tabs.count)개")
                         Menu {
                             Button { tabs.open() } label: { Label("새 탭", systemImage: "plus.square.on.square") }
-                            Button { sheet = .favorites } label: { Label("즐겨찾기", systemImage: "star") }
-                            Button { sheet = .history } label: { Label("방문 기록", systemImage: "clock.arrow.circlepath") }
+                            Button { present(.favorites) } label: { Label("즐겨찾기", systemImage: "star") }
+                            Button { present(.history) } label: { Label("방문 기록", systemImage: "clock.arrow.circlepath") }
                             Divider()
-                            Button(role: .destructive) { confirmBurn = true } label: { Label("기록·쿠키 모두 지우기", systemImage: "flame") }
+                            Button(role: .destructive) { Task { await afterMenuCloses(); confirmBurn = true } } label: {
+                                Label("기록·쿠키 모두 지우기", systemImage: "flame")
+                            }
                             Divider()
                             Button { tabs.persist(); dismiss() } label: { Label("브라우저 나가기", systemImage: "rectangle.portrait.and.arrow.right") }
                         } label: {
@@ -668,6 +673,18 @@ struct StealthBrowserView: View {
             }
         }
         .padding(.horizontal, 12)
+    }
+
+    /// ⋯ 메뉴가 닫히는 애니메이션 중에 시트를 띄우면 무시돼서 한 번에 안 열리던 문제 → 메뉴가 닫힌 뒤 띄움
+    private func afterMenuCloses() async {
+        try? await Task.sleep(for: .milliseconds(400))
+    }
+
+    private func present(_ s: Sheet) {
+        Task {
+            await afterMenuCloses()
+            sheet = s
+        }
     }
 
     private func barButton(_ icon: String, _ label: String, enabled: Bool = true, color: Color = AppTheme.textPrimary,

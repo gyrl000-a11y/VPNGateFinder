@@ -98,6 +98,37 @@ final class TrainerLibidoTests: XCTestCase {
         XCTAssertEqual(LibidoStateEngine.evaluate(i, now: now).state, .sensitivityReset, "컨디션 5→4→3 연속 하락")
     }
 
+    func testPartnerReleaseResetsSaveAndStartsRecovery() {
+        let now = cal.date(from: DateComponents(year: 2026, month: 5, day: 10, hour: 22))!
+        var i = LibidoInput(events: [
+            .init(kind: .soloRelease, date: now.addingTimeInterval(-80 * 3600), count: 1, score: nil),
+            .init(kind: .partnerIntimacy, date: now.addingTimeInterval(-5 * 3600), count: 1, score: 4),
+        ], periods: [], cycleStats: nil)
+        var r = LibidoStateEngine.evaluate(i, now: now)
+        XCTAssertEqual(r.state, .recovery, "관계에서 사정하면 24시간 회복기")
+        XCTAssertEqual(r.hoursSaved ?? 0, 5, accuracy: 0.01, "비축은 관계 시점부터 다시")
+        XCTAssertEqual(r.weeklyTotal, 2)
+        XCTAssertEqual(r.weeklySolo, 1)
+        XCTAssertEqual(LibidoStateEngine.peakTime(i, now: now), now.addingTimeInterval(-5 * 3600 + 48 * 3600))
+
+        // 비사정 관계는 비축을 깎지 않음
+        i.events[1].count = 0
+        r = LibidoStateEngine.evaluate(i, now: now)
+        XCTAssertEqual(r.hoursSaved ?? 0, 80, accuracy: 0.01)
+        XCTAssertNotEqual(r.state, .recovery)
+        XCTAssertEqual(r.weeklyTotal, 1)
+
+        // 30시간 지나면 회복기 끝
+        i.events[1].count = 1
+        XCTAssertNotEqual(LibidoStateEngine.evaluate(i, now: now.addingTimeInterval(25 * 3600)).state, .recovery)
+
+        // 솔로 상한 안이어도 관계 포함 사정이 너무 많으면 감도 리셋(피로)
+        i.events = (0..<9).map { .init(kind: .partnerIntimacy, date: now.addingTimeInterval(-Double($0) * 17 * 3600 - 30 * 3600),
+                                       count: 1, score: nil) }
+        let f = LibidoStateEngine.evaluate(i, now: now)
+        XCTAssertEqual(f.state, .sensitivityReset, "주 9회 > 상한 5 + 3")
+    }
+
     func testCustomTargetDateWithoutCycleData() {
         let now = cal.date(from: DateComponents(year: 2026, month: 5, day: 10, hour: 12))!
         var i = LibidoInput(events: [], periods: [], cycleStats: nil)

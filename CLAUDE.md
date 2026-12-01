@@ -38,7 +38,10 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 - 토큰·컴포넌트는 `DropFill/DesignSystem/AppTheme.swift` 한 곳: 배경 `#000000`, 카드 `#111318`, 입력 `#1A1D24`, 테두리 흰색 8%. 의미 색 neonGreen(저위험·완료·VPN 양호) · neonAmber(주의·비축·PMS) · neonCrimson(고위험·PONR·**Supreme 포인트**) · neonCyan(역케겔·호흡·**Palace 포인트**) · neonViolet(보관함·APEX), 필요하면 neonPink(주기·APEX 강조).
 - 화면은 `OLEDScroll { BentoCard { ... } }`로 만든다. 기본 `Form`/`List(.insetGrouped)`는 새로 쓰지 않는다. 카드 안 줄은 `FieldRow`·`ToggleRow`·`ValueRow`·`StepperRow`·`SliderRow`·`BentoRow`·`Hairline`, 버튼은 `PrimaryActionButton`, 상태는 `StatusPill`, 큰 수치는 `MetricRing`/`AppTheme.metric`.
   - 예외: 끌어서 순서 바꾸기·밀어서 지우기가 필요한 목록(즐겨찾기 관리, 클립보드)은 `List`를 쓰되 `.oledBackground()`로 검게.
-- 앱 전체 `.preferredColorScheme(.dark)`. 탭 막대는 시스템 `Tab` API, 선택 색은 탭별 포인트 색.
+- 앱 전체 `.preferredColorScheme(.dark)`. 탭 막대는 시스템 `Tab` API, 선택 색은 탭별 포인트 색. 스크롤해도 탭 막대는 작아지지 않게 `.tabBarMinimizeBehavior(.never)` (사용자 요청).
+- 웹 화면(Supreme·Palace·스텔스 브라우저)은 시계·배터리 줄 밑까지 깐다: `ignoresSafeArea(edges: .top)` + `scrollView.contentInsetAdjustmentBehavior = .always`로 처음엔 그 아래에서 시작, 위로 넘기면 그 공간까지 씀. 위 띠는 웹 위에 뜬 유리이고 높이만큼 `contentInset.top`(`BrowserModel.setTopInset`). 글씨가 보이게 `StatusBarShade`.
+- ⋯ 메뉴에서 시트를 바로 띄우면 메뉴가 닫히는 중이라 무시된다 → 0.4초 뒤에 띄움 (`present(_:)`).
+- 보관함 플레이어: 왼쪽 위아래 끌기 = 밝기만. 볼륨 끌기는 실수로 소리를 키울 수 있어 없앰.
 - 영상 위 플레이어 컨트롤(보관함 플레이어·쇼츠 피드·트레이너 세션)은 유리(`glassEffect`)를 그대로 써도 된다.
 - 전문용어·설정 항목 아래에는 `MicroCaption`(12pt, `#94A3B8`)으로 1–2줄 쉬운 한국어 설명. 용어 설명은 `PlainLanguageGuide.entries` 한 곳에 넣고 `InfoTooltipButton(term:)`·`TechniqueGlossarySheet`가 같이 쓴다.
 - **취소선 버그**: `Text("1~4주 ... 5~8주")`처럼 문자열 리터럴에 `~`가 두 번 있으면 마크다운 취소선이 된다. 공용 컴포넌트는 전부 `Text(verbatim:)`. 직접 `Text`를 쓸 땐 `Text(verbatim:)`/`Text(plain:)` 또는 범위를 `–`로. 마크다운이 필요하면 `MarkdownSafe.attributed`. CI가 리터럴을 검사한다.
@@ -126,7 +129,7 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 - 새 SwiftData 모델은 `PrivateStore.models`에 추가.
 - 모듈 3 (`DropFill/Features/HapticTrainer/`): `PFMTProgram`(12주 표, 역케겔 쿨다운 항상 마지막, 엣징 승급 규칙), `HapticCoachEngine`(CoreHaptics 4파형 + 비트, 엔진 자동 복구), `AudioPulseCoach`(AVAudioSourceNode 사인파, 이어폰일 때만 소리), `TrainingCue`(햅틱/소리 모드 묶음), `TrainerViews`.
   - 오디오 렌더 블록은 `nonisolated static`에서 만든다 (메인 액터 클로저를 오디오 스레드에서 부르면 Swift 6에서 죽음).
-- 모듈 4 (`DropFill/Features/LibidoSync/`): `LibidoStateEngine`(4단계: 감도 리셋 > 실전 피크 > 에너지 비축 > 자유), `OptimalSaveAnalyzer`(관계 컨디션 × 직전 비축 시간·7일 횟수, 샘플 5개 이상), `SoloLogEditorView`, `SoftLockGate`(비축·리셋 중 사이트·보관함 열기 전 쉬어 가기, 우회 가능).
+- 모듈 4 (`DropFill/Features/LibidoSync/`): `LibidoStateEngine`(5단계: 감도 리셋 > 관계 후 회복 > 실전 피크 > 에너지 비축 > 자유). **사정은 솔로·관계 모두 셈**: 비축 시간은 마지막 사정부터, 7일 사정 합이 솔로 상한+3을 넘으면 감도 리셋(피로), 관계에서 사정 후 24시간은 '관계 후 회복'. 관계 기록의 비사정은 `count = 0`(칸 추가 없이, `LibidoLog.released`). `OptimalSaveAnalyzer`(관계 컨디션 × 직전 비축 시간·7일 사정 수, 샘플 5개 이상), `SoloLogEditorView`, `SoftLockGate`(비축·리셋 중 사이트·보관함 열기 전 쉬어 가기, 우회 가능).
 - 백업 (`DropFill/Features/Backup/`): `.vaultbak` = [버전 1B][Salt 16][Nonce 12][암호문][Tag 16], AES-GCM. 키는 **PBKDF2-SHA256 600,000회** (명세의 HKDF만으로는 비밀번호 대입에 약해서 바꿈). `BackupPayload`에 개인 탭 모델을 전부 넣고(영상 파일 제외), 새 모델을 만들면 여기에도 추가한다. 복원은 덮어쓰기 / UUID 병합.
 - Phase 3: `ShortsFeed`(세로 페이징 + AVPlayer 3칸 풀), `RhythmPacer`(마스터 클럭, 4가지 커브, 테두리 펄스·햅틱·이어폰 동기화, 플레이어·피드 위 HUD), `ChallengeDirector`(규칙 기반 미션, 연속 달성).
 - 테스트에서 `@MainActor` 타입의 정적 함수를 부르면 컴파일 오류가 난다. 순수 계산 함수는 `nonisolated static`으로 두거나 테스트를 `@MainActor`로.
