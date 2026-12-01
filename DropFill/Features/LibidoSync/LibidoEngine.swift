@@ -217,7 +217,7 @@ enum LibidoStateEngine {
 
     /// 비축 목표 달성 시각 (지금 이후일 때만)
     static func peakTime(_ i: LibidoInput, now: Date = Date()) -> Date? {
-        guard let last = i.events.filter(\.released).map(\.date).max() else { return nil }
+        guard let last = i.events.filter({ $0.released && $0.date <= now }).map(\.date).max() else { return nil }
         let t = last.addingTimeInterval(Double(i.targetSaveHours) * 3600)
         return t > now ? t : nil
     }

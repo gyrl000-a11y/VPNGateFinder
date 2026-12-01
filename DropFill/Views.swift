@@ -104,10 +104,15 @@ struct ContentView: View {
 
 /// 웹이 시계·배터리 줄 밑으로 올라왔을 때 글자가 보이도록 위쪽만 살짝 어둡게
 struct StatusBarShade: View {
+    /// 창의 시계·배터리 줄 높이 (겹친 화면에서 안전 영역이 0으로 잡혀도 줄 전체를 덮게)
+    private var windowTop: CGFloat {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets.top ?? 0
+    }
+
     var body: some View {
         GeometryReader { g in
             LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0)], startPoint: .top, endPoint: .bottom)
-                .frame(height: g.safeAreaInsets.top + 10)
+                .frame(height: max(g.safeAreaInsets.top, windowTop) + 10)
                 .ignoresSafeArea(edges: .top)
         }
         .allowsHitTesting(false)

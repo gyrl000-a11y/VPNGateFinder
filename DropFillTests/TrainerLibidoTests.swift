@@ -119,6 +119,10 @@ final class TrainerLibidoTests: XCTestCase {
         XCTAssertNotEqual(r.state, .recovery)
         XCTAssertEqual(r.weeklyTotal, 1)
         XCTAssertNil(r.recoveryEnds)
+        // 미래 시각으로 잘못 넣은 기록은 비축 계산에 안 씀
+        var future = i
+        future.events.append(.init(kind: .soloRelease, date: now.addingTimeInterval(10 * 3600), count: 1, score: nil))
+        XCTAssertEqual(LibidoStateEngine.peakTime(future, now: now), LibidoStateEngine.peakTime(i, now: now))
 
         // 30시간 지나면 회복기 끝
         i.events[1].count = 1

@@ -34,16 +34,15 @@ enum ServerTimeMath {
         return (mids[mids.count / 2], 0.5 + rtts[rtts.count / 2] / 2)
     }
 
-    private static let parser: DateFormatter = {
+    /// HTTP Date 헤더 ("Sun, 06 Nov 1994 08:49:37 GMT").
+    /// DateFormatter는 스레드 안전하지 않아 공유하지 않고 부를 때마다 만듦 (동기화 한 번에 6번뿐)
+    static func parseHTTPDate(_ s: String) -> Date? {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = TimeZone(identifier: "GMT")
         f.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
-        return f
-    }()
-
-    /// HTTP Date 헤더 ("Sun, 06 Nov 1994 08:49:37 GMT")
-    static func parseHTTPDate(_ s: String) -> Date? { parser.date(from: s.trimmingCharacters(in: .whitespaces)) }
+        return f.date(from: s.trimmingCharacters(in: .whitespaces))
+    }
 }
 
 /// 매주 드랍 시각 (알림 설정과 같은 요일·시간)
@@ -167,10 +166,10 @@ struct DropCountdownBar: View {
     var body: some View {
         let a = settings.alarm(for: site)
         // 1분 넘게 남으면 1초마다, 그 안이면 0.1초마다 다시 그림
-        TimelineView(.periodic(from: .now, by: 1)) { _ in
+        TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 1)) { _ in
             let coarse = DropSchedule.phase(now: clock.now(for: site), weekday: a.weekday, minutes: a.minutes)
             if case .upcoming(let r)? = coarse, r < 90 {
-                TimelineView(.periodic(from: .now, by: 0.1)) { _ in row(a) }
+                TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 0.1)) { _ in row(a) }
             } else {
                 row(a)
             }

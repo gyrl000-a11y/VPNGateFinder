@@ -54,8 +54,7 @@ final class TrueDepthHoverController: NSObject, ObservableObject {
             return
         }
         let w = worker, f = flipped, tuning = HoverTuning.load()
-        queue.async { w.flipped = f; w.configure(tuning) }
-        worker.onSample = { [weak self] s in
+        let report: (DepthWorker.Sample) -> Void = { [weak self] s in
             Task { @MainActor in
                 guard let self else { return }
                 if self.handPresent != s.present { self.handPresent = s.present }
@@ -69,6 +68,8 @@ final class TrueDepthHoverController: NSObject, ObservableObject {
                 }
             }
         }
+        // 작업자 설정은 전부 카메라 큐에서 (프레임 처리와 경합하지 않게)
+        queue.async { w.flipped = f; w.configure(tuning); w.onSample = report }
         session.beginConfiguration()
         if session.canSetSessionPreset(.vga640x480) { session.sessionPreset = .vga640x480 }
         session.automaticallyConfiguresApplicationAudioSession = false

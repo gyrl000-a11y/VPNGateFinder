@@ -21,6 +21,7 @@ struct VaultListView: View {
     @State private var query = ""
     @State private var playing: PlayerTarget?
     @State private var importing = false
+    @Bindable private var speaker = SpeakerGuard.shared
     @State private var revealed: Set<UUID> = []
     @State private var tagEditing: VaultMediaItem?
     @State private var renaming: VaultMediaItem?
@@ -97,7 +98,7 @@ struct VaultListView: View {
                         ForEach(SortKey.allCases) { Text(verbatim: $0.rawValue).tag($0.rawValue) }
                     }
                     Toggle(isOn: $blur) { Label("썸네일 가리기 (눌러서 잠깐 보기)", systemImage: "eye.slash") }
-                    Toggle(isOn: Bindable(SpeakerGuard.shared).enabled) {
+                    Toggle(isOn: $speaker.enabled) {
                         Label("스피커면 무음으로 시작 (이어폰만 소리)", systemImage: "speaker.slash")
                     }
                     Divider()

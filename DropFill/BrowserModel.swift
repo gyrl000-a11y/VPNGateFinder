@@ -18,6 +18,11 @@ final class BrowserModel: NSObject, ObservableObject {
     /// 아래로 스크롤하면 위·아래 막대를 접음
     var chromeHidden = false
     @ObservationIgnored private var lastScrollY: CGFloat = 0
+    /// 위 띠가 보일 때의 위 여백. 띠를 접으면 안전 영역이 줄어드는데, 그걸로 '맨 위'를 판단하면
+    /// 접자마자 다시 펼쳐지는 깜빡임이 생겨서 펼친 상태의 값으로 판단함
+    @ObservationIgnored private var shownTopInset: CGFloat = 0
+    /// 접기·펼치기 직후 잠깐은 다시 바꾸지 않음 (여백이 바뀌며 생기는 스크롤 신호 무시)
+    @ObservationIgnored private var lastChromeToggle = Date.distantPast
     var gate: Gate = .none
     var gateInfo = ""
     /// 진단 모드: 프레임(주소)별 입력칸 목록
@@ -91,12 +96,19 @@ final class BrowserModel: NSObject, ObservableObject {
         let dy = y - lastScrollY
         lastScrollY = y
         guard !UITestMode.on else { return }
-        if y + sv.adjustedContentInset.top <= 8 {
-            if chromeHidden { chromeHidden = false }
+        if !chromeHidden { shownTopInset = sv.adjustedContentInset.top }
+        if y + max(sv.adjustedContentInset.top, shownTopInset) <= 8 {
+            if chromeHidden { setChrome(hidden: false) }
             return
         }
-        guard sv.isDragging || sv.isDecelerating, sv.contentSize.height > sv.bounds.height + 80 else { return }
-        if dy > 6 && !chromeHidden { chromeHidden = true } else if dy < -12 && chromeHidden { chromeHidden = false }
+        guard sv.isDragging || sv.isDecelerating, sv.contentSize.height > sv.bounds.height + 80,
+              Date().timeIntervalSince(lastChromeToggle) > 0.3 else { return }
+        if dy > 6 && !chromeHidden { setChrome(hidden: true) } else if dy < -12 && chromeHidden { setChrome(hidden: false) }
+    }
+
+    private func setChrome(hidden: Bool) {
+        chromeHidden = hidden
+        lastChromeToggle = Date()
     }
 
     // MARK: actions
@@ -262,6 +274,12 @@ final class BrowserModel: NSObject, ObservableObject {
 // MARK: - Navigation / UI delegate
 
 extension BrowserModel: WKNavigationDelegate, WKUIDelegate {
+    /// 새 페이지가 열리면 위·아래 막대를 다시 펼침
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        guard webView === self.webView, chromeHidden else { return }
+        chromeHidden = false
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard webView === self.webView else { return }
         // 쇼핑몰·대기열 페이지만 '마지막 페이지'로 기억 (결제사·외부 페이지로 재시작하지 않게)

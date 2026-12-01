@@ -39,27 +39,31 @@ enum VaultFiles {
     /// 길이와 썸네일을 만들어 item에 채움. HLS·.movpkg도 썸네일이 꼭 생기게 3단계로 시도:
     /// ① 폴더째 저장된 HLS(.m3u8 + 조각)면 2~3번째 조각에서 ② AVAssetImageGenerator(10% 지점)
     /// ③ 무음 AVPlayer + AVPlayerItemVideoOutput으로 3~5초 지점 한 장 캡처
+    /// SwiftData 모델(item)은 메인 액터에서만 만지고, 추출·JPEG 저장은 다른 스레드에서
+    @MainActor
     @discardableResult
     static func finalize(_ item: VaultMediaItem) async -> Bool {
-        let (id, url) = await MainActor.run { (item.id, item.fileURL) }
+        let id = item.id, url = item.fileURL
         let r = await thumbnail(for: url)
-        var thumbName: String?
-        if let cg = r.image, let data = UIImage(cgImage: cg).jpegData(compressionQuality: 0.7) {
-            let name = id.uuidString + ".jpg"
-            let out = thumbs.appendingPathComponent(name)
-            if (try? data.write(to: out, options: [.atomic, .completeFileProtection])) != nil {
+        let name = id.uuidString + ".jpg"
+        let out = thumbs.appendingPathComponent(name)
+        let saved: Bool
+        if let cg = r.image {
+            saved = await Task.detached(priority: .utility) {
+                guard let data = UIImage(cgImage: cg).jpegData(compressionQuality: 0.7),
+                      (try? data.write(to: out, options: [.atomic, .completeFileProtection])) != nil else { return false }
                 excludeFromBackup(out)
-                thumbName = name
-            }
+                return true
+            }.value
+        } else {
+            saved = false
         }
-        await MainActor.run {
-            if r.duration > 0 || item.durationSec <= 0 { item.durationSec = r.duration }
-            if let thumbName {
-                item.thumbnailFileName = thumbName
-                ThumbCache.shared.removeObject(forKey: id.uuidString as NSString)
-            }
+        if r.duration > 0 || item.durationSec <= 0 { item.durationSec = r.duration }
+        if saved {
+            item.thumbnailFileName = name
+            ThumbCache.shared.removeObject(forKey: id.uuidString as NSString)
         }
-        return thumbName != nil
+        return saved
     }
 
     /// 썸네일 한 장과 길이
@@ -161,8 +165,9 @@ enum HLSFolderThumb {
 @MainActor
 enum PlayerFrameGrabber {
     static func grab(url: URL, at seconds: Double) async -> (image: CGImage?, duration: Double) {
-        // 섞이는 세션: 다른 앱 음악을 끊지 않고 '지금 재생 중'에도 안 뜸
-        MediaPrivacy.prepareVaultPlayback()
+        // 섞이는 세션: 다른 앱 음악을 끊지 않고 '지금 재생 중'에도 안 뜸.
+        // 대기열 유지·트레이너 소리가 돌고 있으면 이미 섞이는 세션이라 건드리지 않음 (끊김 방지)
+        if !KeepAlive.isRunning && !AudioPulseCoach.shared.isRunning { MediaPrivacy.prepareVaultPlayback() }
         let item = AVPlayerItem(url: url)
         let out = AVPlayerItemVideoOutput(pixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
