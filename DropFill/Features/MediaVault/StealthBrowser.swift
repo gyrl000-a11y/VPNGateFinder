@@ -631,6 +631,8 @@ struct StealthBrowserView: View {
                     HStack(spacing: 0) {
                         barButton("chevron.left", "뒤로", enabled: m.canGoBack) { m.webView.goBack() }
                         barButton("chevron.right", "앞으로", enabled: m.canGoForward) { m.webView.goForward() }
+                        // 즐겨찾기 목록은 ⋯ 메뉴를 거치지 않고 한 번에 열리게 아래 줄에 바로 둠
+                        barButton("book", "즐겨찾기 목록", color: AppTheme.neonAmber) { sheet = .favorites }
                         barButton(vpn.isOn ? "checkmark.shield.fill" : "shield", "VPN 목록",
                                   color: vpn.isOn ? AppTheme.neonGreen : AppTheme.textPrimary) { sheet = .vpn }
                         if !m.detected.isEmpty {

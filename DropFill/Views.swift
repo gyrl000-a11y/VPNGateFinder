@@ -78,8 +78,10 @@ struct ContentView: View {
             }
         }
         .tint(tint)
-        // 스크롤하면 탭 막대가 작아져 웹 화면을 넓게 씀 (UI 테스트에선 탭 버튼이 항상 보이게)
-        .tabBarMinimizeBehavior(.never)
+        // Supreme·Palace 탭에서는 탭 막대를 항상 그대로 (사용자 요청), 개인·설정 탭은 스크롤하면 작아짐.
+        // UI 테스트에선 탭 버튼이 항상 보이게
+        .tabBarMinimizeBehavior(UITestMode.on || tab == Site.supreme.rawValue || tab == Site.palace.rawValue
+                                ? .never : .onScrollDown)
         .preferredColorScheme(.dark)
         .overlay {
             // 앱 전환기 스냅샷에 개인 탭 내용이 보이지 않게

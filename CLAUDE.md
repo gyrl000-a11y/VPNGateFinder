@@ -38,9 +38,9 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 - 토큰·컴포넌트는 `DropFill/DesignSystem/AppTheme.swift` 한 곳: 배경 `#000000`, 카드 `#111318`, 입력 `#1A1D24`, 테두리 흰색 8%. 의미 색 neonGreen(저위험·완료·VPN 양호) · neonAmber(주의·비축·PMS) · neonCrimson(고위험·PONR·**Supreme 포인트**) · neonCyan(역케겔·호흡·**Palace 포인트**) · neonViolet(보관함·APEX), 필요하면 neonPink(주기·APEX 강조).
 - 화면은 `OLEDScroll { BentoCard { ... } }`로 만든다. 기본 `Form`/`List(.insetGrouped)`는 새로 쓰지 않는다. 카드 안 줄은 `FieldRow`·`ToggleRow`·`ValueRow`·`StepperRow`·`SliderRow`·`BentoRow`·`Hairline`, 버튼은 `PrimaryActionButton`, 상태는 `StatusPill`, 큰 수치는 `MetricRing`/`AppTheme.metric`.
   - 예외: 끌어서 순서 바꾸기·밀어서 지우기가 필요한 목록(즐겨찾기 관리, 클립보드)은 `List`를 쓰되 `.oledBackground()`로 검게.
-- 앱 전체 `.preferredColorScheme(.dark)`. 탭 막대는 시스템 `Tab` API, 선택 색은 탭별 포인트 색. 스크롤해도 탭 막대는 작아지지 않게 `.tabBarMinimizeBehavior(.never)` (사용자 요청).
+- 앱 전체 `.preferredColorScheme(.dark)`. 탭 막대는 시스템 `Tab` API, 선택 색은 탭별 포인트 색. Supreme·Palace 탭이 보일 때만 탭 막대가 스크롤해도 작아지지 않게 `.never`, 개인·설정 탭은 `.onScrollDown` (사용자 요청).
 - 웹 화면(Supreme·Palace·스텔스 브라우저)은 시계·배터리 줄 밑까지 깐다: `ignoresSafeArea(edges: .top)` + `scrollView.contentInsetAdjustmentBehavior = .always`로 처음엔 그 아래에서 시작, 위로 넘기면 그 공간까지 씀. 위 띠는 웹 위에 뜬 유리이고 높이만큼 `contentInset.top`(`BrowserModel.setTopInset`). 글씨가 보이게 `StatusBarShade`.
-- ⋯ 메뉴에서 시트를 바로 띄우면 메뉴가 닫히는 중이라 무시된다 → 0.4초 뒤에 띄움 (`present(_:)`).
+- ⋯ 메뉴에서 시트를 바로 띄우면 메뉴가 닫히는 중이라 무시된다 → 0.4초 뒤에 띄움 (`present(_:)`). 즐겨찾기 목록은 아래 버튼 줄(책 아이콘)에서도 바로 연다.
 - 보관함 플레이어: 왼쪽 위아래 끌기 = 밝기만. 볼륨 끌기는 실수로 소리를 키울 수 있어 없앰.
 - 영상 위 플레이어 컨트롤(보관함 플레이어·쇼츠 피드·트레이너 세션)은 유리(`glassEffect`)를 그대로 써도 된다.
 - 전문용어·설정 항목 아래에는 `MicroCaption`(12pt, `#94A3B8`)으로 1–2줄 쉬운 한국어 설명. 용어 설명은 `PlainLanguageGuide.entries` 한 곳에 넣고 `InfoTooltipButton(term:)`·`TechniqueGlossarySheet`가 같이 쓴다.
