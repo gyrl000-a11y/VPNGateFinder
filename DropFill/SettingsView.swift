@@ -263,11 +263,12 @@ struct SettingsView: View {
 
     private var alarmCard: some View {
         BentoCard {
-            SectionHeaderRow("드랍 시간 알림")
+            SectionHeaderRow("드랍 시간 알림 · 카운트다운")
             alarmRow("Supreme", $s.supremeAlarm)
             Hairline()
             alarmRow("Palace", $s.palaceAlarm)
             MicroCaption("매주 정해진 요일·시간 5분 전과 1분 전에 알려 줘요. 발매 시간은 공지를 보고 맞춰 주세요.")
+            MicroCaption("켜 둔 사이트는 드랍 24시간 전부터 화면 위에 카운트다운이 떠요. 사이트 서버 시계에 맞춰 세고, 누르면 다시 맞춰요.")
         }
     }
 

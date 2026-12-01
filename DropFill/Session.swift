@@ -103,6 +103,8 @@ enum DropAlarm {
 
 enum KeepAlive {
     private static var player: AVAudioPlayer?
+    /// 대기열 유지용 무음 재생 중 (이때는 오디오 세션을 끄지 않음)
+    static var isRunning: Bool { player != nil }
 
     static func update(active: Bool) {
         if active && SettingsStore.shared.keepAliveInQueue { start() } else { stop() }

@@ -94,6 +94,10 @@ struct ApexHomeView: View {
                           tint: AppTheme.neonPink)
                 Hairline()
                 ToggleRow(title: "좌우 반대로", caption: "스와이프·시선 방향이 거꾸로 잡히면 켜요.", isOn: $flip, tint: AppTheme.neonPink)
+                if hoverOn {
+                    Hairline()
+                    HoverTuningRows()
+                }
                 Hairline()
                 Button { hoverTest = true } label: {
                     BentoRow(icon: "hand.raised", color: AppTheme.neonPink, title: "손 제스처 테스트",
@@ -291,8 +295,13 @@ struct HoverTestSheet: View {
                     SectionHeaderRow("하는 법", term: "에어 호버")
                     MicroCaption("폰을 세로로 두고 전면 카메라(화면 위쪽) 위 15–35cm에 손바닥을 펴서 대요. 15cm보다 가까우면 센서가 손을 못 봐요.")
                     MicroCaption("시작하고 2초 동안은 얼굴·벽 같은 배경을 익혀요. 손은 그보다 6cm 이상 가까이 대야 잡혀요.")
-                    MicroCaption("손바닥 1.5초 멈춤 = 정지 · 왼쪽→오른쪽 쓸기 = 빠르게 · 오른쪽→왼쪽 쓸기 = 느리게")
+                    MicroCaption("손바닥 멈춤 = 정지 · 왼쪽→오른쪽 쓸기 = 빠르게 · 오른쪽→왼쪽 쓸기 = 느리게")
                     ToggleRow(title: "좌우 반대로", isOn: $flip, tint: AppTheme.neonPink)
+                }
+                BentoCard {
+                    SectionHeaderRow("민감도", term: "에어 호버")
+                    HoverTuningRows()
+                    MicroCaption("바꾸면 0.5초 뒤 센서를 다시 켜고 배경을 2초 동안 새로 익혀요.")
                 }
             }
             .navigationTitle("손 제스처 테스트")
@@ -303,13 +312,49 @@ struct HoverTestSheet: View {
         .onAppear { hover.flipped = flip; hover.start() }
         .onDisappear { hover.stop() }
         .onChange(of: flip) { _, f in hover.stop(); hover.flipped = f; hover.start() }
+        // 슬라이더를 움직이는 동안은 기다렸다가 멈추면 한 번만 다시 켬
+        .task(id: tuning) {
+            guard tuning != applied else { return }
+            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            applied = tuning
+            hover.stop(); hover.start()
+        }
     }
+
+    @AppStorage(HoverTuning.holdKey) private var hold = 1.5
+    @AppStorage(HoverTuning.maxCMKey) private var maxCM = 36.0
+    @AppStorage(HoverTuning.swipeKey) private var swipe = 0.35
+    @State private var applied = HoverTuning.load()
+    private var tuning: HoverTuning { HoverTuning(holdSeconds: hold, maxCM: maxCM, swipeDistance: swipe) }
 
     static func name(_ g: HoverGesture) -> String {
         switch g {
         case .hold: return "손바닥 멈춤"
         case .swipeRight: return "왼쪽 → 오른쪽"
         case .swipeLeft: return "오른쪽 → 왼쪽"
+        }
+    }
+}
+
+/// 에어 호버 민감도 슬라이더 3개 (APEX 홈·손 제스처 테스트에서 같이 씀)
+struct HoverTuningRows: View {
+    @AppStorage(HoverTuning.holdKey) private var hold = 1.5
+    @AppStorage(HoverTuning.maxCMKey) private var maxCM = 36.0
+    @AppStorage(HoverTuning.swipeKey) private var swipe = 0.35
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SliderRow(title: "멈춤 인식 시간", caption: "손바닥을 이만큼 멈춰야 '정지'로 봐요. 짧을수록 빨리 반응하지만 실수도 늘어요.",
+                      value: $hold, range: HoverTuning.holdRange, step: 0.1,
+                      format: { String(format: "%.1f초", $0) }, tint: AppTheme.neonPink)
+            SliderRow(title: "인식 거리", caption: "화면에서 이 거리 안의 손만 잡아요. 멀리서 조작하려면 늘려요.",
+                      value: $maxCM, range: HoverTuning.maxCMRange, step: 1,
+                      format: { "\(Int($0))cm" }, tint: AppTheme.neonPink)
+            SliderRow(title: "쓸기 길이", caption: "작을수록 짧게 쓸어도 빠르게·느리게로 잡아요.",
+                      value: $swipe, range: HoverTuning.swipeRange, step: 0.05,
+                      format: { "\(Int($0 * 100))%" }, tint: AppTheme.neonPink)
+            Button("기본값으로") { hold = 1.5; maxCM = 36; swipe = 0.35 }
+                .font(.system(size: 14, weight: .semibold)).foregroundStyle(AppTheme.textSecondary)
         }
     }
 }

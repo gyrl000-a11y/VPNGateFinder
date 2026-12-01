@@ -94,7 +94,8 @@ private struct PrivateHubContent: View {
                             caption: "광고 차단 · 빠른 VPN 추천 · 영상 감지 후 금고 저장")
                 }
                 NavigationLink { SoftLockGate { VaultListView() } } label: {
-                    HubTile(icon: "play.fill", color: AppTheme.neonAmber, badge: "릴스 피드",
+                    HubTile(icon: "play.fill", color: AppTheme.neonAmber,
+                            badge: VaultDownloader.shared.unseenFinished > 0 ? "새 영상 \(VaultDownloader.shared.unseenFinished)" : "릴스 피드",
                             title: "미디어 금고", value: "\(clips.count) 클립",
                             caption: media.isEmpty ? "저장한 영상이 아직 없어요" : "영상 \(media.count)개 · 자주 본 구간 히트맵 · 세로 스와이프")
                 }
@@ -143,6 +144,13 @@ private struct PrivateHubContent: View {
         kegel.filter { Calendar.current.isDateInToday($0.date) && $0.completed }.count
     }
 
+    /// "5시간 20분 남음" / "곧 끝나요"
+    nonisolated static func remaining(until end: Date, now: Date) -> String {
+        let m = Int(end.timeIntervalSince(now) / 60)
+        if m <= 0 { return "곧 끝나요" }
+        return m >= 60 ? "\(m / 60)시간 \(m % 60)분 남음" : "\(m)분 남음"
+    }
+
     private var dailyTarget: Int { max(1, trainer.first?.dailyReminderHours.count ?? 3) }
 
     private func heroCard(info: CycleDayInfo?, next: Date?, avgCycle: Int, libido: LibidoStateEngine.Result) -> some View {
@@ -179,6 +187,13 @@ private struct PrivateHubContent: View {
                         }
                     }
                     .frame(height: 8)
+                    if let ends = libido.recoveryEnds {
+                        // 1분마다 남은 시간 갱신
+                        TimelineView(.periodic(from: .now, by: 60)) { ctx in
+                            StatusPill(text: "관계 후 회복 · " + Self.remaining(until: ends, now: ctx.date),
+                                       color: AppTheme.neonPink, icon: "bed.double")
+                        }
+                    }
                     MicroCaption(libido.reason.isEmpty ? libido.state.detail : libido.reason)
                         .lineLimit(3)
                 }

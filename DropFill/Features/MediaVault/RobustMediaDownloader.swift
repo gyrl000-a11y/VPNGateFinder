@@ -101,6 +101,8 @@ final class RobustMediaDownloader: NSObject {
     }
 
     private(set) var jobs: [Job] = []
+    /// 보관함을 열어 보기 전까지 새로 저장된 영상 수 (앱 안 배지만. 시스템 알림은 보내지 않음)
+    var unseenFinished = 0
     /// 완료되면 (파일 이름, 오프라인 패키지 여부, 원본) → 보관함에 기록
     @ObservationIgnored var onFinished: ((String, Bool, DetectedMedia) -> Void)?
 
@@ -435,6 +437,7 @@ final class RobustMediaDownloader: NSObject {
             VaultFiles.protect(dst)
             try? FileManager.default.removeItem(at: workDir(jid))
             update(jid) { $0.done = true; $0.progress = 1; $0.stage = "완료" }
+            unseenFinished += 1
             onFinished?(name, package, m)
         } catch {
             fail(jid, "보관함에 옮기지 못했어요: \(error.localizedDescription)")

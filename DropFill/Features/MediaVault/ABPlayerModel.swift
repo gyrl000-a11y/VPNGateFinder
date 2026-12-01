@@ -42,6 +42,8 @@ final class ABPlayerModel: ObservableObject {
     private(set) var clips: [MediaClip] = []
     var boost = false { didSet { applyRate() } }
     var volume: Float = 1 { didSet { player.volume = volume } }
+    /// 스피커 무음 안전장치·음소거 버튼
+    var muted = false { didSet { player.isMuted = muted } }
     var toast: String?
 
     /// 엣징 스톱: 남은 초 (nil이면 진행 중 아님)
@@ -63,6 +65,11 @@ final class ABPlayerModel: ObservableObject {
         self.mode = mode
         ctx = context
         player.preventsDisplaySleepDuringVideoPlayback = true
+        // 섞이는 오디오 세션 → 잠금 화면 '지금 재생 중'에 안 뜸. 스피커면 무음으로 시작
+        player.allowsExternalPlayback = false
+        MediaPrivacy.prepareVaultPlayback()
+        muted = SpeakerGuard.shared.startMuted
+        player.isMuted = muted
         player.automaticallyWaitsToMinimizeStalling = false   // 기기 안 파일: 버퍼링 대기 없이 바로 재생
         if let t = (try? context.fetch(FetchDescriptor<TrainerSettings>()))?.first {
             cooldownSec = t.cooldownSec

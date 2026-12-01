@@ -126,6 +126,8 @@ enum LibidoStateEngine {
         /// 다음 저위험 구간 시작까지 남은 날 (0 = 오늘 시작, nil = 계산 불가)
         var daysToLowRisk: Int?
         var reason: String
+        /// 관계 후 회복기가 끝나는 시각 (회복기일 때만)
+        var recoveryEnds: Date? = nil
     }
 
     static func evaluate(_ i: LibidoInput, now: Date = Date()) -> Result {
@@ -193,7 +195,8 @@ enum LibidoStateEngine {
         if let h = hoursSincePartner, h < 24, lastPartnerRelease == lastRelease {
             return Result(state: .recovery, hoursSaved: hours, weeklySolo: weekly, weeklyTotal: weeklyTotal,
                           daysToLowRisk: daysToLow,
-                          reason: "관계 후 \(Int(h))시간 · 회복까지 \(24 - Int(h))시간, 비축은 \(i.targetSaveHours)시간 뒤 다시 채워져요")
+                          reason: "관계 후 \(Int(h))시간 · 회복까지 \(24 - Int(h))시간, 비축은 \(i.targetSaveHours)시간 뒤 다시 채워져요",
+                          recoveryEnds: lastPartnerRelease.map { $0.addingTimeInterval(24 * 3600) })
         }
         if (lowNow || targetToday) && saved {
             return Result(state: .peakReady, hoursSaved: hours, weeklySolo: weekly, weeklyTotal: weeklyTotal, daysToLowRisk: daysToLow,

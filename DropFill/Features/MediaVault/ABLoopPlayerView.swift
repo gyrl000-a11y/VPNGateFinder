@@ -30,6 +30,7 @@ struct ABLoopPlayerView: View {
     @StateObject private var m: ABPlayerModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
+    private let speaker = SpeakerGuard.shared
     @State private var controls = true
     @State private var hideTask: Task<Void, Never>?
     @State private var showClips = false
@@ -79,6 +80,7 @@ struct ABLoopPlayerView: View {
         .sheet(isPresented: $showPacerSettings) { PacerCustomizeSheet(engine: pacer, media: m.currentMediaFile) }
         .onAppear {
             scheduleHide()
+            if m.muted { m.flash("스피커라 무음으로 시작해요") }
             if let p = challengePreset {
                 pacer.preset = p
                 if let mins = challengeMinutes { pacer.durationMin = mins }
@@ -121,6 +123,12 @@ struct ABLoopPlayerView: View {
         .onChange(of: phase) { _, p in
             // 앱이 뒤로 가면 바로 멈추고 소리 끔
             if p != .active { m.pause() }
+        }
+        // 이어폰을 빼면 바로 무음, 끼우면 소리 켬 (안전장치가 켜져 있을 때)
+        .onChange(of: speaker.headphones) { _, h in
+            guard speaker.enabled else { return }
+            m.muted = !h
+            m.flash(h ? "이어폰 연결 · 소리 켬" : "스피커 · 무음")
         }
     }
 
@@ -200,6 +208,12 @@ struct ABLoopPlayerView: View {
                 }
                 .glassEffect(showPacer ? Glass.regular.tint(Color.purple.opacity(0.5)).interactive() : Glass.regular.interactive(), in: .circle)
                 .accessibilityLabel("페이스 메이커")
+                Button { m.muted.toggle(); scheduleHide() } label: {
+                    Image(systemName: m.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                        .font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44)
+                }
+                .glassEffect(.regular.interactive(), in: .circle)
+                .accessibilityLabel(m.muted ? "소리 켜기" : "음소거")
                 Button { showClips = true } label: {
                     Image(systemName: "list.bullet").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44)
                 }

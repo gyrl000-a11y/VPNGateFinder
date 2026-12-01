@@ -39,9 +39,12 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 - 화면은 `OLEDScroll { BentoCard { ... } }`로 만든다. 기본 `Form`/`List(.insetGrouped)`는 새로 쓰지 않는다. 카드 안 줄은 `FieldRow`·`ToggleRow`·`ValueRow`·`StepperRow`·`SliderRow`·`BentoRow`·`Hairline`, 버튼은 `PrimaryActionButton`, 상태는 `StatusPill`, 큰 수치는 `MetricRing`/`AppTheme.metric`.
   - 예외: 끌어서 순서 바꾸기·밀어서 지우기가 필요한 목록(즐겨찾기 관리, 클립보드)은 `List`를 쓰되 `.oledBackground()`로 검게.
 - 앱 전체 `.preferredColorScheme(.dark)`. 탭 막대는 시스템 `Tab` API, 선택 색은 탭별 포인트 색. Supreme·Palace 탭이 보일 때만 탭 막대가 스크롤해도 작아지지 않게 `.never`, 개인·설정 탭은 `.onScrollDown` (사용자 요청).
-- 웹 화면(Supreme·Palace·스텔스 브라우저)은 시계·배터리 줄 밑까지 깐다: `ignoresSafeArea(edges: .top)` + `scrollView.contentInsetAdjustmentBehavior = .always`로 처음엔 그 아래에서 시작, 위로 넘기면 그 공간까지 씀. 위 띠는 웹 위에 뜬 유리이고 높이만큼 `contentInset.top`(`BrowserModel.setTopInset`). 글씨가 보이게 `StatusBarShade`.
+- 웹 화면(Supreme·Palace·스텔스 브라우저)은 시계·배터리 줄 밑까지 깐다: `ignoresSafeArea(edges: .top)` + `scrollView.contentInsetAdjustmentBehavior = .always`로 처음엔 그 아래에서 시작, 위로 넘기면 그 공간까지 씀. 위 띠는 웹 위에 뜬 유리이고, 띠 높이만큼 **안전 영역**을 늘린다(`InsetWebContainer`의 `additionalSafeAreaInsets`). WebKit은 `contentInset`이 아니라 안전 영역으로 가려진 곳을 계산하므로, 이래야 페이지 맨 위 고정 장바구니·메뉴 막대가 띠에 가리지 않는다. 글씨가 보이게 `StatusBarShade`.
+- 드랍 카운트다운(`DropClock.swift`): 알림을 켠 사이트는 드랍 24시간 전 ~ 시작 10분 뒤까지 위 띠 아래에 표시. 시각은 사이트 응답 `Date` 헤더 6개로 기기 시계 오차를 잰 **서버 시간**(`ServerTimeMath.estimate`, 구간 겹치기 ±0.2초 안팎). 10분 안이면 막대를 접어도 보임. 새로고침·대기열 우회는 하지 않는다.
 - ⋯ 메뉴에서 시트를 바로 띄우면 메뉴가 닫히는 중이라 무시된다 → 0.4초 뒤에 띄움 (`present(_:)`). 즐겨찾기 목록은 아래 버튼 줄(책 아이콘)에서도 바로 연다.
 - 보관함 플레이어: 왼쪽 위아래 끌기 = 밝기만. 볼륨 끌기는 실수로 소리를 키울 수 있어 없앰.
+- 스피커 무음 안전장치(`SpeakerGuard`, 기본 켬, 보관함 ⋯ 메뉴): 출력이 이어폰(유선·블루투스)이 아니면 보관함 플레이어·세로 피드를 무음으로 시작, 이어폰을 빼면 바로 무음. 플레이어 위 스피커 버튼으로 직접 켤 수 있음.
+- 잠금 화면·제어 센터 '지금 재생 중'에 절대 안 뜨게(`MediaPrivacy`): 보관함·피드는 `.mixWithOthers` 세션(섞이는 세션은 Now Playing 앱이 안 됨) + `AVPlayerLayer`만 씀(`AVPlayerViewController`·`VideoPlayer` 금지). 비활성·백그라운드면 플레이어 멈춤, 스텔스 탭 `pauseAllMediaPlayback`, 백그라운드면 웹 재생 일시 중단 + `nowPlayingInfo = nil` + 대기열 유지(`KeepAlive`)·트레이너 소리가 없을 때만 오디오 세션 끔. 스텔스 브라우저는 PiP·AirPlay 끔, `navigator.mediaSession` 무력화 스크립트.
 - 영상 위 플레이어 컨트롤(보관함 플레이어·쇼츠 피드·트레이너 세션)은 유리(`glassEffect`)를 그대로 써도 된다.
 - 전문용어·설정 항목 아래에는 `MicroCaption`(12pt, `#94A3B8`)으로 1–2줄 쉬운 한국어 설명. 용어 설명은 `PlainLanguageGuide.entries` 한 곳에 넣고 `InfoTooltipButton(term:)`·`TechniqueGlossarySheet`가 같이 쓴다.
 - **취소선 버그**: `Text("1~4주 ... 5~8주")`처럼 문자열 리터럴에 `~`가 두 번 있으면 마크다운 취소선이 된다. 공용 컴포넌트는 전부 `Text(verbatim:)`. 직접 `Text`를 쓸 땐 `Text(verbatim:)`/`Text(plain:)` 또는 범위를 `–`로. 마크다운이 필요하면 `MarkdownSafe.attributed`. CI가 리터럴을 검사한다.
@@ -56,6 +59,8 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 - 영상 감지 4중: ① `MediaSniffer.script`를 **모든 프레임**(`forMainFrameOnly: false`)에 문서 시작 때 주입(fetch·XHR·media src 세터·PerformanceObserver) ② `decidePolicyFor navigationResponse`의 Content-Type ③ 저장 버튼을 누르면 `__dfRescan`이 하위 프레임까지 Shadow DOM 재검색 ④ 후보 시트(형식·용량·해상도·HLS 화질 선택).
 - `RobustMediaDownloader` 4단계 폴백: 1 풀 헤더(쿠키·Referer·Origin·UA) URLSession → 2 HLS 직접 해석(`HLSPlaylist`, AES-128은 CommonCrypto, 조각 6개 병렬·3회 재시도, TS는 `TSRemuxer`로 MP4, 영상·소리 분리 재생목록은 합침) → 3 `AVAssetDownloadURLSession` → 4 브라우저 안 fetch(격리 스크립트 영역, 2MB Base64 조각 + 답장으로 흐름 조절, blob: 포함). 단계와 HTTP 코드를 진행 화면에 보여 준다.
   - **DRM(SAMPLE-AES, skd://, KEYFORMAT이 identity가 아님)은 저장하지 않는다.** 우회 코드 넣지 말 것.
+- 썸네일 3단계(`VaultFiles.thumbnail`): ① 폴더째 저장된 HLS면 2~3번째 조각(TS는 `TSRemuxer`, fMP4는 초기화 조각을 붙여) ② `AVAssetImageGenerator` ③ 무음 `AVPlayer` + `AVPlayerItemVideoOutput`으로 4초 지점 캡처(.movpkg는 바로 ③). 보관함에 들어오면 `ThumbRepair`가 썸네일 없는 영상을 뒤에서 하나씩 다시 만듦.
+- 저장 완료는 **시스템 알림을 보내지 않는다** (앱 안 토스트 + 개인 탭 '새 영상 N' 배지만).
 - VPN: `VPNDirectoryService`가 VPN Gate 공개 API CSV를 읽어 추천 점수(속도 50%·핑 30%·접속자 20%, Ping>0·10Mbps 초과만) TOP 5, `NWConnection` 3초 TCP 테스트, `.ovpn`을 공유 시트로 OpenVPN Connect에 넘김. 인앱 프록시는 사용자가 넣거나 붙여 넣은 목록만 테스트·적용한다 (공개 프록시 목록을 앱이 긁어 오지 않음).
 
 ## APEX CONTROL v2.1 (`DropFill/Features/ApexControl/`, v3.0)
@@ -64,6 +69,7 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 - `Core/`: `ApexPhase`(12단계, 색·궤적·쉬운 소자막), `ProtocolPresets`(솔로 4 + 파트너 4), `HardcoreRule`(7개), `ApexSessionEngine`(코스 진행·끼어들기·규칙·AUTO-BRAKE/ZERO-DRIFT, 위상 누적기로 BPM이 바뀌어도 도형이 튀지 않음), `TrainingSessionRecord`·`CustomCourseModel`(SwiftData, 백업 포함).
 - `HandsFree/`: `TrueDepthHoverController`(깊이 15–35cm 손, 얼굴·벽은 배경으로 익혀 제외(HoverPresenceTracker), 깊이만 달면 프레임이 안 올 수 있어 영상 출력도 붙임 → 1.5초 정지·좌우 스와이프, 제스처 간격 0.35초, APEX 화면의 '손 제스처 테스트'로 실기기 확인), `MattressCadenceMonitor`(100Hz 가속도 → 0.5–4Hz 주파수 분석), `GazeDwellController`(ARKit 얼굴 추적, 위쪽 모서리 1.5초). 호버와 시선은 같은 카메라라 동시에 못 쓴다. 판별 계산은 `HandsFreeMath.swift`(테스트 있음).
   - 깊이 맵 방향(세로로 든 폰에서 센서 행 = 화면 가로)은 실기기에서 확인 전이라 '좌우 반대로' 설정을 뒀다.
+- 에어 호버 민감도: `HoverTuning`(멈춤 인식 1.0–2.5초, 인식 거리 25–50cm, 쓸기 길이 20–50%, `apex.hover.*` UserDefaults). APEX 홈·손 제스처 테스트에 슬라이더, 바꾸면 0.5초 뒤 센서를 다시 켬.
 - `Rendering/`: `MotionGeometry.metal`([[stitchable]] `apexAura`·`apexBezel`, SwiftUI `colorEffect`) + `MotionStage`(TimelineView 120fps Canvas).
 - 비상 탈출: 화면 위 왼쪽이나 오른쪽 모서리 한 곳을 한 손가락으로 2.5초 (예전 두 손가락 5초는 번거롭다는 요청으로 바꿈, `EmergencyExitCorners.holdSeconds`). 세션 중 백그라운드·앱 전환기는 검게.
 - 시뮬레이터에는 TrueDepth·ARKit 얼굴 추적·실제 흔들림이 없어 CI는 계산·규칙·저장만 검사한다.
@@ -129,7 +135,7 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 - 새 SwiftData 모델은 `PrivateStore.models`에 추가.
 - 모듈 3 (`DropFill/Features/HapticTrainer/`): `PFMTProgram`(12주 표, 역케겔 쿨다운 항상 마지막, 엣징 승급 규칙), `HapticCoachEngine`(CoreHaptics 4파형 + 비트, 엔진 자동 복구), `AudioPulseCoach`(AVAudioSourceNode 사인파, 이어폰일 때만 소리), `TrainingCue`(햅틱/소리 모드 묶음), `TrainerViews`.
   - 오디오 렌더 블록은 `nonisolated static`에서 만든다 (메인 액터 클로저를 오디오 스레드에서 부르면 Swift 6에서 죽음).
-- 모듈 4 (`DropFill/Features/LibidoSync/`): `LibidoStateEngine`(5단계: 감도 리셋 > 관계 후 회복 > 실전 피크 > 에너지 비축 > 자유). **사정은 솔로·관계 모두 셈**: 비축 시간은 마지막 사정부터, 7일 사정 합이 솔로 상한+3을 넘으면 감도 리셋(피로), 관계에서 사정 후 24시간은 '관계 후 회복'. 관계 기록의 비사정은 `count = 0`(칸 추가 없이, `LibidoLog.released`). `OptimalSaveAnalyzer`(관계 컨디션 × 직전 비축 시간·7일 사정 수, 샘플 5개 이상), `SoloLogEditorView`, `SoftLockGate`(비축·리셋 중 사이트·보관함 열기 전 쉬어 가기, 우회 가능).
+- 모듈 4 (`DropFill/Features/LibidoSync/`): `LibidoStateEngine`(5단계: 감도 리셋 > 관계 후 회복 > 실전 피크 > 에너지 비축 > 자유). 회복기면 `Result.recoveryEnds`로 개인 탭 홈에 남은 시간 표시. **사정은 솔로·관계 모두 셈**: 비축 시간은 마지막 사정부터, 7일 사정 합이 솔로 상한+3을 넘으면 감도 리셋(피로), 관계에서 사정 후 24시간은 '관계 후 회복'. 관계 기록의 비사정은 `count = 0`(칸 추가 없이, `LibidoLog.released`). `OptimalSaveAnalyzer`(관계 컨디션 × 직전 비축 시간·7일 사정 수, 샘플 5개 이상), `SoloLogEditorView`, `SoftLockGate`(비축·리셋 중 사이트·보관함 열기 전 쉬어 가기, 우회 가능).
 - 백업 (`DropFill/Features/Backup/`): `.vaultbak` = [버전 1B][Salt 16][Nonce 12][암호문][Tag 16], AES-GCM. 키는 **PBKDF2-SHA256 600,000회** (명세의 HKDF만으로는 비밀번호 대입에 약해서 바꿈). `BackupPayload`에 개인 탭 모델을 전부 넣고(영상 파일 제외), 새 모델을 만들면 여기에도 추가한다. 복원은 덮어쓰기 / UUID 병합.
 - Phase 3: `ShortsFeed`(세로 페이징 + AVPlayer 3칸 풀), `RhythmPacer`(마스터 클럭, 4가지 커브, 테두리 펄스·햅틱·이어폰 동기화, 플레이어·피드 위 HUD), `ChallengeDirector`(규칙 기반 미션, 연속 달성).
 - 테스트에서 `@MainActor` 타입의 정적 함수를 부르면 컴파일 오류가 난다. 순수 계산 함수는 `nonisolated static`으로 두거나 테스트를 `@MainActor`로.

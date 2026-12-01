@@ -131,6 +131,8 @@ final class AudioPulseCoach {
     private let tone = Tone()
     private var started = false
     var volume: Float = 0.6 { didSet { tone.gain = volume } }
+    /// 톤 엔진이 돌고 있는지 (이때는 오디오 세션을 끄지 않음)
+    var isRunning: Bool { started && engine.isRunning }
 
     /// 블루투스·유선 이어폰이 연결돼 있는지 (스피커면 소리를 내지 않음)
     var headphonesConnected: Bool {

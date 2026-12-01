@@ -110,6 +110,7 @@ final class TrainerLibidoTests: XCTestCase {
         XCTAssertEqual(r.weeklyTotal, 2)
         XCTAssertEqual(r.weeklySolo, 1)
         XCTAssertEqual(LibidoStateEngine.peakTime(i, now: now), now.addingTimeInterval(-5 * 3600 + 48 * 3600))
+        XCTAssertEqual(r.recoveryEnds, now.addingTimeInterval(19 * 3600), "회복기는 관계 후 24시간에 끝남")
 
         // 비사정 관계는 비축을 깎지 않음
         i.events[1].count = 0
@@ -117,6 +118,7 @@ final class TrainerLibidoTests: XCTestCase {
         XCTAssertEqual(r.hoursSaved ?? 0, 80, accuracy: 0.01)
         XCTAssertNotEqual(r.state, .recovery)
         XCTAssertEqual(r.weeklyTotal, 1)
+        XCTAssertNil(r.recoveryEnds)
 
         // 30시간 지나면 회복기 끝
         i.events[1].count = 1

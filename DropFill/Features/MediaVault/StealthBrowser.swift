@@ -135,6 +135,11 @@ final class StealthBrowserModel: NSObject, ObservableObject {
         cfg.websiteDataStore = BrowserTabs.dataStore
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
+        // 화면 속 화면·잠금 화면 '지금 재생 중'으로 영상이 새어 나가지 않게
+        cfg.allowsPictureInPictureMediaPlayback = false
+        cfg.allowsAirPlayForMediaPlayback = false
+        cfg.userContentController.addUserScript(WKUserScript(source: MediaPrivacy.mediaSessionBlocker, injectionTime: .atDocumentStart,
+                                                             forMainFrameOnly: false, in: .page))
         cfg.preferences.javaScriptCanOpenWindowsAutomatically = false
         // 감지 1: 모든 프레임(iframe 포함)에 문서 시작 때 후킹
         cfg.userContentController.addUserScript(WKUserScript(source: MediaSniffer.script, injectionTime: .atDocumentStart,
@@ -497,6 +502,10 @@ struct StealthBrowserView: View {
         }
         .confirmationDialog("방문 기록·쿠키·캐시·열린 탭을 모두 지울까요?", isPresented: $confirmBurn, titleVisibility: .visible) {
             Button("모두 지우기", role: .destructive) { Task { await tabs.burnEverything() } }
+        }
+        // 저장 완료는 앱 안 안내만 (잠금 화면·알림 센터에는 아무것도 안 남김)
+        .onChange(of: RobustMediaDownloader.shared.unseenFinished) { old, new in
+            if new > old { tabs.current?.flash("보관함에 저장했어요") }
         }
         .onChange(of: phase) { _, p in
             // VPN 앱을 켜고 돌아왔을 때 연결됐으면 미뤄 둔 사이트를 자동으로 연다

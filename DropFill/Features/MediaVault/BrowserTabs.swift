@@ -77,7 +77,11 @@ final class BrowserTabs {
         return store
     }()
 
+    /// 한 번이라도 만들어졌는지 (백그라운드 처리 때 괜히 웹뷰를 만들지 않게)
+    private(set) static var isCreated = false
+
     init() {
+        Self.isCreated = true
         let saved = UserDefaults.standard.stringArray(forKey: Self.saveKey) ?? []
         for s in saved.prefix(Self.maxTabs) {
             let m = makeModel()

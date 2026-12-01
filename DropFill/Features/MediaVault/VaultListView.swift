@@ -85,6 +85,9 @@ struct VaultListView: View {
             .padding(.bottom, 24)
         }
         .background(AppTheme.bgBase)
+        // 썸네일이 비어 있는 영상(HLS·.movpkg 포함)은 들어올 때 뒤에서 다시 만듦
+        .task(id: items.count) { await ThumbRepair.shared.run(items) }
+        .onAppear { VaultDownloader.shared.unseenFinished = 0 }
         .searchable(text: $query, prompt: "제목·태그 검색")
         .navigationTitle("보관함")
         .toolbar {
@@ -94,6 +97,9 @@ struct VaultListView: View {
                         ForEach(SortKey.allCases) { Text(verbatim: $0.rawValue).tag($0.rawValue) }
                     }
                     Toggle(isOn: $blur) { Label("썸네일 가리기 (눌러서 잠깐 보기)", systemImage: "eye.slash") }
+                    Toggle(isOn: Bindable(SpeakerGuard.shared).enabled) {
+                        Label("스피커면 무음으로 시작 (이어폰만 소리)", systemImage: "speaker.slash")
+                    }
                     Divider()
                     Button { importing = true } label: { Label("파일 앱에서 영상 가져오기", systemImage: "folder") }
                 } label: { Label("정렬·보기", systemImage: "ellipsis") }
@@ -240,6 +246,43 @@ struct VaultListView: View {
 }
 
 /// 보관함 썸네일 기억 (앱이 켜져 있는 동안)
+/// 썸네일이 없거나 깨진 영상을 보관함에 들어올 때 뒤에서 하나씩 다시 만듦 (앱을 켠 동안 영상마다 한 번)
+@MainActor
+@Observable
+final class ThumbRepair {
+    static let shared = ThumbRepair()
+    /// 다시 만든 횟수: 카드가 이 값이 바뀌면 이미지를 새로 읽음
+    private(set) var generation: [UUID: Int] = [:]
+    @ObservationIgnored private var tried: Set<UUID> = []
+    @ObservationIgnored private var running = false
+
+    static func needsThumb(_ item: VaultMediaItem) -> Bool {
+        guard let u = item.thumbnailURL else { return true }
+        return !FileManager.default.fileExists(atPath: u.path)
+    }
+
+    /// 목록 전체에서 썸네일 없는 것만 차례로
+    func run(_ items: [VaultMediaItem]) async {
+        guard !running else { return }
+        running = true
+        defer { running = false }
+        for item in items where !tried.contains(item.id) && Self.needsThumb(item) {
+            if Task.isCancelled { break }
+            await repair(item)
+        }
+    }
+
+    /// 한 개 (파일이 있는데 열리지 않을 때도)
+    func repair(_ item: VaultMediaItem) async {
+        guard !tried.contains(item.id) else { return }
+        tried.insert(item.id)
+        if await VaultFiles.finalize(item) {
+            generation[item.id, default: 0] += 1
+            try? item.modelContext?.save()
+        }
+    }
+}
+
 enum ThumbCache {
     static let shared: NSCache<NSString, UIImage> = {
         let c = NSCache<NSString, UIImage>()
@@ -253,7 +296,6 @@ private struct MediaCard: View {
     let blurred: Bool
     let clipCount: Int
     @State private var thumb: UIImage?
-    @State private var retried = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -297,16 +339,15 @@ private struct MediaCard: View {
         .accessibilityElement(children: .combine)
         // 썸네일을 매번 디스크에서 다시 읽으면 스크롤·갱신 때 보였다 안 보였다 해서, 한 번 읽어 기억하고
         // 썸네일이 없거나 깨졌으면 다시 만든다
-        .task(id: item.thumbnailFileName ?? item.id.uuidString) {
+        .task(id: (item.thumbnailFileName ?? item.id.uuidString) + "#\(ThumbRepair.shared.generation[item.id] ?? 0)") {
             if let c = ThumbCache.shared.object(forKey: item.id.uuidString as NSString) { thumb = c; return }
             if let u = item.thumbnailURL,
                let img = await Task.detached(priority: .utility, operation: { UIImage(contentsOfFile: u.path) }).value {
                 ThumbCache.shared.setObject(img, forKey: item.id.uuidString as NSString)
                 thumb = img
-            } else if !retried {
-                retried = true
-                await VaultFiles.finalize(item)
-                try? item.modelContext?.save()
+            } else if item.thumbnailURL != nil {
+                // 파일이 깨졌으면 다시 만듦 (없는 건 목록이 뒤에서 차례로 만듦)
+                await ThumbRepair.shared.repair(item)
             }
         }
     }

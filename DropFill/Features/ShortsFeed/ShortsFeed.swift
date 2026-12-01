@@ -88,6 +88,7 @@ final class ShortsPlayerPool: ObservableObject {
         let c = items[k]
         let p = AVPlayer(playerItem: AVPlayerItem(url: c.fileURL))
         p.isMuted = muted
+        p.allowsExternalPlayback = false
         p.automaticallyWaitsToMinimizeStalling = false   // 기기 안 파일이라 버퍼링 대기 없이 바로
         p.seek(to: CMTime(seconds: c.start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
         observers[k] = p.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.05, preferredTimescale: 600), queue: .main) { [weak self] t in
@@ -138,6 +139,7 @@ struct HighlightShortsFeedView: View {
     @Query private var clips: [MediaClip]
     @Query private var heatmaps: [MediaWatchHeatmap]
     @StateObject private var pool = ShortsPlayerPool()
+    private let speaker = SpeakerGuard.shared
     @StateObject private var pacer: RhythmPacerEngine
 
     @State private var filter: Filter
@@ -183,7 +185,13 @@ struct HighlightShortsFeedView: View {
         .preferredColorScheme(.dark)
         .statusBarHidden(!showUI)
         .animation(.easeInOut(duration: 0.2), value: showUI)
-        .onAppear { rebuild(); startedAt = Date(); pool.onAdvance = { advance() } }
+        .onAppear {
+            // 섞이는 오디오 세션(잠금 화면에 안 뜸) + 스피커면 무음으로 시작
+            MediaPrivacy.prepareVaultPlayback()
+            pool.muted = speaker.startMuted
+            rebuild(); startedAt = Date(); pool.onAdvance = { advance() }
+        }
+        .onChange(of: speaker.headphones) { _, h in if speaker.enabled { pool.muted = !h } }
         .onDisappear { pool.tearDown(); pacer.pause(); TrainingCue.stop() }
         .onChange(of: filter) { _, _ in rebuild() }
         .onChange(of: position) { _, p in if let p { pool.focus(p); markPlayed(p) } }

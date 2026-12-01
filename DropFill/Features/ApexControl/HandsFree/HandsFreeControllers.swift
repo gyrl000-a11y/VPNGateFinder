@@ -53,7 +53,8 @@ final class TrueDepthHoverController: NSObject, ObservableObject {
             error = "이 기기에서는 TrueDepth 카메라를 쓸 수 없어요"
             return
         }
-        worker.flipped = flipped
+        let w = worker, f = flipped, tuning = HoverTuning.load()
+        queue.async { w.flipped = f; w.configure(tuning) }
         worker.onSample = { [weak self] s in
             Task { @MainActor in
                 guard let self else { return }
@@ -127,6 +128,13 @@ private final class DepthWorker: NSObject, AVCaptureDepthDataOutputDelegate, AVC
     private var lastReport = 0.0
     private var frames = 0
     private let start = Date()
+
+    /// 민감도 적용 (카메라 큐에서 부름). 판별 상태도 새로 시작
+    func configure(_ t: HoverTuning) {
+        detector = HoverGestureDetector()
+        tracker = HoverPresenceTracker()
+        t.apply(to: &detector, tracker: &tracker)
+    }
 
     func depthDataOutput(_ output: AVCaptureDepthDataOutput, didOutput depthData: AVDepthData,
                          timestamp: CMTime, connection: AVCaptureConnection) {

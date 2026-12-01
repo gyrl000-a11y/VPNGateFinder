@@ -58,6 +58,45 @@ struct HoverGestureDetector {
     }
 }
 
+/// 에어 호버 민감도 (설정 슬라이더 값). UserDefaults 키는 APEX 화면의 @AppStorage와 같다
+struct HoverTuning: Equatable {
+    static let holdKey = "apex.hover.hold"
+    static let maxCMKey = "apex.hover.maxCM"
+    static let swipeKey = "apex.hover.swipe"
+    static let holdRange: ClosedRange<Double> = 1.0...2.5
+    static let maxCMRange: ClosedRange<Double> = 25...50
+    static let swipeRange: ClosedRange<Double> = 0.2...0.5
+
+    /// 손바닥을 멈춰야 하는 시간(초)
+    var holdSeconds = 1.5
+    /// 손으로 볼 최대 거리(cm)
+    var maxCM = 36.0
+    /// 스와이프로 칠 최소 이동 (센서 폭 대비 비율, 작을수록 민감)
+    var swipeDistance = 0.35
+
+    init(holdSeconds: Double = 1.5, maxCM: Double = 36, swipeDistance: Double = 0.35) {
+        self.holdSeconds = holdSeconds.clamped(to: Self.holdRange)
+        self.maxCM = maxCM.clamped(to: Self.maxCMRange)
+        self.swipeDistance = swipeDistance.clamped(to: Self.swipeRange)
+    }
+
+    static func load(_ d: UserDefaults = .standard) -> HoverTuning {
+        HoverTuning(holdSeconds: d.object(forKey: holdKey) as? Double ?? 1.5,
+                    maxCM: d.object(forKey: maxCMKey) as? Double ?? 36,
+                    swipeDistance: d.object(forKey: swipeKey) as? Double ?? 0.35)
+    }
+
+    func apply(to detector: inout HoverGestureDetector, tracker: inout HoverPresenceTracker) {
+        detector.holdSeconds = holdSeconds
+        detector.swipeDistance = swipeDistance
+        tracker.maxDistance = maxCM / 100
+    }
+}
+
+private extension Double {
+    func clamped(to r: ClosedRange<Double>) -> Double { Swift.min(Swift.max(self, r.lowerBound), r.upperBound) }
+}
+
 /// 깊이 점들에서 '손'을 찾기.
 /// - TrueDepth는 약 15cm보다 가까우면 깊이를 거의 못 재므로 손은 화면 위 약 15–35cm에 두게 한다.
 /// - 화면을 보는 얼굴·벽처럼 오래 그 자리에 있는 것은 '배경'으로 기억하고, 그보다 6cm 이상 가까운 덩어리만 손으로 본다.

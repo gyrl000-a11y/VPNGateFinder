@@ -19,6 +19,9 @@ struct DropFillApp: App {
     var body: some Scene {
         WindowGroup { ContentView() }
             .onChange(of: phase) { _, p in
+                // 보관함·피드·스텔스 브라우저 소리가 잠금 화면·제어 센터에 뜨지 않게
+                if p != .active { MediaPrivacy.leaveForeground(background: p == .background) }
+                else { MediaPrivacy.enterForeground() }
                 if p == .background {
                     PrivacyLock.shared.lock()
                     CookieKeeper.save()
@@ -117,6 +120,51 @@ struct WebContainer: UIViewRepresentable {
     func updateUIView(_ uiView: UIView, context: Context) {}
 }
 
+/// 웹 위에 떠 있는 유리 띠 높이만큼 '안전 영역'을 늘려 줌.
+/// WebKit은 scrollView.contentInset이 아니라 안전 영역으로 '가려진 곳'을 계산하므로,
+/// 이렇게 해야 페이지 맨 위에 고정된 장바구니·메뉴 막대도 띠 아래에서 시작한다.
+struct InsetWebContainer: UIViewControllerRepresentable {
+    let view: UIView
+    var topInset: CGFloat
+    var scrollView: UIScrollView?
+
+    func makeUIViewController(context: Context) -> Host { Host(content: view) }
+
+    func updateUIViewController(_ vc: Host, context: Context) {
+        vc.setTop(topInset, scrollView: scrollView)
+    }
+
+    final class Host: UIViewController {
+        let content: UIView
+        init(content: UIView) { self.content = content; super.init(nibName: nil, bundle: nil) }
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.backgroundColor = .clear
+            content.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(content)
+            NSLayoutConstraint.activate([
+                content.topAnchor.constraint(equalTo: view.topAnchor),
+                content.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+                content.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                content.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            ])
+        }
+
+        /// 맨 위에 있었으면 늘어난 여백 아래에서도 맨 위로 맞춤
+        func setTop(_ h: CGFloat, scrollView sv: UIScrollView?) {
+            guard abs(additionalSafeAreaInsets.top - h) > 0.5 else { return }
+            let atTop = sv.map { $0.contentOffset.y <= -$0.adjustedContentInset.top + 2 } ?? false
+            additionalSafeAreaInsets.top = h
+            view.layoutIfNeeded()
+            if atTop, let sv {
+                sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: -sv.adjustedContentInset.top), animated: false)
+            }
+        }
+    }
+}
+
 /// Supreme·Palace 드랍 런처: 위 상태 띠 · 가운데 웹 최대 · 아래 엄지 영역 빠른 행동 막대
 struct BrowserScreen: View {
     let model: BrowserModel
@@ -132,19 +180,24 @@ struct BrowserScreen: View {
 
     var body: some View {
         // 웹을 시계·배터리 줄 밑까지 깔고, 처음엔 그 아래에서 시작 → 위로 넘기면 그 공간까지 씀 (사파리처럼)
-        WebContainer(view: model.container)
+        InsetWebContainer(view: model.container, topInset: topBarHeight, scrollView: model.webView.scrollView)
             .ignoresSafeArea(.container, edges: .top)
             .overlay(alignment: .top) { StatusBarShade() }
-            // 위 상태 띠는 웹 위에 떠 있는 유리. 띠 높이만큼 웹 내용을 아래로 밀어 둠
+            // 위 상태 띠는 웹 위에 떠 있는 유리. 띠 높이만큼 안전 영역을 늘려 페이지 고정 머리말도 띠 아래에서 시작
             .overlay(alignment: .top) {
                 VStack(spacing: 0) {
                     if !hidden { statusStrip.transition(.move(edge: .top).combined(with: .opacity)) }
+                    // 드랍 카운트다운 (알림을 켠 사이트, 24시간 전부터). 30초마다 보일지 다시 판단
+                    TimelineView(.periodic(from: .now, by: 30)) { ctx in
+                        if DropCountdownBar.visible(site: model.site, now: ctx.date),
+                           !hidden || DropCountdownBar.urgent(site: model.site, now: ctx.date) {
+                            DropCountdownBar(site: model.site)
+                                .transition(.move(edge: .top).combined(with: .opacity))
+                        }
+                    }
                     if let banner = model.gate.banner { gateBanner(banner) }
                 }
-                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { h in
-                    topBarHeight = h
-                    model.setTopInset(h)
-                }
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { h in topBarHeight = h }
             }
             .overlay(alignment: .top) {
                 if model.isLoading {
