@@ -212,7 +212,7 @@ struct PreSessionBriefingSheet: View {
                 if course.mode == .solo {
                     gestureRow("hand.tap.fill", "화면 아래 아무 데나 꾹", "PONR 패드: 사정 임박 → 바로 정지")
                 }
-                gestureRow("hand.point.up.left.and.text", "위 양쪽 모서리 두 손가락 5초", "비상 탈출 (세션 끝내기)")
+                gestureRow("hand.point.up.left.and.text", "위 왼쪽·오른쪽 모서리 한 곳 2.5초 꾹", "비상 탈출 (세션 끝내기)")
             }
             if !rules.isEmpty {
                 BentoCard {

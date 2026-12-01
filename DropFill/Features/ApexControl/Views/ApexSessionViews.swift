@@ -174,7 +174,7 @@ struct SoloSessionView: View {
                     Text(verbatim: "PONR").font(.system(size: 30, weight: .heavy)).foregroundStyle(c)
                     Text(verbatim: "사정 임박 · 아무 데나 꾹 누르기").font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(c.opacity(0.8))
-                    Text(verbatim: "위 양쪽 모서리 두 손가락 5초 = 끝내기").font(.system(size: 11))
+                    Text(verbatim: "위 모서리 한 곳을 2.5초 꾹 = 끝내기").font(.system(size: 11))
                         .foregroundStyle(AppTheme.textTertiary)
                 }
             }
@@ -249,7 +249,7 @@ struct PartnerAmbientView: View {
                     engine.handle(.partnerClimaxDone)
                     showControls()
                 }
-                MicroCaption("화면을 다시 누르지 않으면 4초 뒤 사라져요. 끝내려면 위 양쪽 모서리를 두 손가락으로 5초.")
+                MicroCaption("화면을 다시 누르지 않으면 4초 뒤 사라져요. 끝내려면 위 왼쪽이나 오른쪽 모서리를 2.5초 꾹 눌러요.")
             }
             .padding(16)
             .background(AppTheme.bgElevated.opacity(0.95), in: .rect(cornerRadius: 22))
@@ -268,8 +268,9 @@ struct PartnerAmbientView: View {
     }
 }
 
-/// 비상 탈출: 화면 위 왼쪽·오른쪽 모서리를 두 손가락으로 동시에 5초 누르기
+/// 비상 탈출: 화면 위 왼쪽이나 오른쪽 모서리 한 곳을 한 손가락으로 2.5초 누르기 (두 손가락 5초는 번거로워서 바꿈)
 struct EmergencyExitCorners: View {
+    static let holdSeconds = 2.5
     let exit: () -> Void
     @State private var left = false
     @State private var right = false
@@ -286,7 +287,7 @@ struct EmergencyExitCorners: View {
             Spacer()
         }
         .ignoresSafeArea()
-        .onChange(of: left && right) { _, both in both ? arm() : disarm() }
+        .onChange(of: left || right) { _, pressed in pressed ? arm() : disarm() }
     }
 
     private func corner(_ pressed: Binding<Bool>) -> some View {
@@ -312,7 +313,7 @@ struct EmergencyExitCorners: View {
         timer = Task {
             let start = Date()
             while !Task.isCancelled {
-                let p = Date().timeIntervalSince(start) / 5
+                let p = Date().timeIntervalSince(start) / Self.holdSeconds
                 progress = min(1, p)
                 if p >= 1 { exit(); progress = 0; return }
                 try? await Task.sleep(for: .milliseconds(50))

@@ -65,7 +65,7 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 - `HandsFree/`: `TrueDepthHoverController`(깊이 15–35cm 손, 얼굴·벽은 배경으로 익혀 제외(HoverPresenceTracker), 깊이만 달면 프레임이 안 올 수 있어 영상 출력도 붙임 → 1.5초 정지·좌우 스와이프, 제스처 간격 0.35초, APEX 화면의 '손 제스처 테스트'로 실기기 확인), `MattressCadenceMonitor`(100Hz 가속도 → 0.5–4Hz 주파수 분석), `GazeDwellController`(ARKit 얼굴 추적, 위쪽 모서리 1.5초). 호버와 시선은 같은 카메라라 동시에 못 쓴다. 판별 계산은 `HandsFreeMath.swift`(테스트 있음).
   - 깊이 맵 방향(세로로 든 폰에서 센서 행 = 화면 가로)은 실기기에서 확인 전이라 '좌우 반대로' 설정을 뒀다.
 - `Rendering/`: `MotionGeometry.metal`([[stitchable]] `apexAura`·`apexBezel`, SwiftUI `colorEffect`) + `MotionStage`(TimelineView 120fps Canvas).
-- 비상 탈출: 화면 위 왼쪽·오른쪽 모서리를 두 손가락으로 동시에 5초. 세션 중 백그라운드·앱 전환기는 검게.
+- 비상 탈출: 화면 위 왼쪽이나 오른쪽 모서리 한 곳을 한 손가락으로 2.5초 (예전 두 손가락 5초는 번거롭다는 요청으로 바꿈, `EmergencyExitCorners.holdSeconds`). 세션 중 백그라운드·앱 전환기는 검게.
 - 시뮬레이터에는 TrueDepth·ARKit 얼굴 추적·실제 흔들림이 없어 CI는 계산·규칙·저장만 검사한다.
 
 ## 공개 저장소 주의
