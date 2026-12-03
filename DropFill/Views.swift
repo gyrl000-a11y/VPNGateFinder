@@ -1,8 +1,81 @@
 import SwiftUI
 import UIKit
 
+/// 화면 회전 정책 (평소 탭은 세로 고정, 보관함 플레이어 진입 시만 가로/세로 허용)
+enum OrientationPolicy {
+    enum Mode: Equatable {
+        case lockedPortrait
+        case free
+        case forcedLandscape
+        case forcedPortrait
+    }
+
+    nonisolated static func mask(for mode: Mode) -> UIInterfaceOrientationMask {
+        switch mode {
+        case .lockedPortrait, .forcedPortrait:
+            return .portrait
+        case .free:
+            return [.portrait, .landscapeLeft, .landscapeRight]
+        case .forcedLandscape:
+            return [.landscapeLeft, .landscapeRight]
+        }
+    }
+
+    nonisolated static func toggled(currentIsLandscape: Bool) -> Mode {
+        currentIsLandscape ? .forcedPortrait : .forcedLandscape
+    }
+}
+
+@MainActor
+final class OrientationController {
+    static let shared = OrientationController()
+    private(set) var mode: OrientationPolicy.Mode = .lockedPortrait
+
+    var allowedMask: UIInterfaceOrientationMask {
+        OrientationPolicy.mask(for: mode)
+    }
+
+    func unlockForPlayer() {
+        apply(.free, requestGeometry: false)
+    }
+
+    func toggleOrientation(currentIsLandscape: Bool) {
+        apply(OrientationPolicy.toggled(currentIsLandscape: currentIsLandscape), requestGeometry: true)
+    }
+
+    func lockPortrait() {
+        apply(.lockedPortrait, requestGeometry: true)
+    }
+
+    private func apply(_ newMode: OrientationPolicy.Mode, requestGeometry: Bool) {
+        mode = newMode
+        let mask = allowedMask
+        for scene in UIApplication.shared.connectedScenes {
+            guard let ws = scene as? UIWindowScene else { continue }
+            for window in ws.windows {
+                var vc = window.rootViewController
+                while let presented = vc?.presentedViewController {
+                    presented.setNeedsUpdateOfSupportedInterfaceOrientations()
+                    vc = presented
+                }
+                window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+            }
+            if requestGeometry {
+                ws.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { _ in }
+            }
+        }
+    }
+}
+
+final class DropFillAppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        MainActor.assumeIsolated { OrientationController.shared.allowedMask }
+    }
+}
+
 @main
 struct DropFillApp: App {
+    @UIApplicationDelegateAdaptor(DropFillAppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var phase
     @State private var bgTask: UIBackgroundTaskIdentifier = .invalid
 
@@ -35,6 +108,7 @@ struct DropFillApp: App {
                         UIApplication.shared.endBackgroundTask(bgTask)
                         bgTask = .invalid
                     }
+                    HapticCoachEngine.shared.handleForegroundRecovery()
                     ClipModel.shared.captureOnActivate()
                 }
             }

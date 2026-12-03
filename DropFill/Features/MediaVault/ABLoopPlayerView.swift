@@ -25,7 +25,7 @@ struct VideoSurface: UIViewRepresentable {
     }
 }
 
-/// 한 손 조작 A-B 반복 플레이어
+/// 한 손 조작 A-B 반복 플레이어 (가로 회전 지원 + 정중앙 일시정지 UI 제거)
 struct ABLoopPlayerView: View {
     @StateObject private var m: ABPlayerModel
     @Environment(\.dismiss) private var dismiss
@@ -34,38 +34,114 @@ struct ABLoopPlayerView: View {
     @State private var controls = true
     @State private var hideTask: Task<Void, Never>?
     @State private var showClips = false
+    @State private var showClipFeed = false
     @State private var dragStart: (brightness: CGFloat, volume: Float)?
     @StateObject private var pacer = RhythmPacerEngine(preset: .edgingBreak, durationMin: 15)
     @State private var showPacer = false
     @State private var showPacerSettings = false
     @State private var reported = false
-    /// 오늘의 챌린지에서 열 때: 페이스 메이커를 이 프리셋·시간으로 바로 켜고, 끝나면 알려 줌
+    @State private var blindRemainingSec = 0
+    @State private var blindTask: Task<Void, Never>?
+    /// 오늘의 챌린지에서 열 때: 페이스 메이커를 이 프리셋·시간·배속·변주 룰로 바로 켜고, 끝나면 알려 줌
     private let challengePreset: RhythmPreset?
     private let challengeMinutes: Int?
+    private let baseRate: Double
+    private let twistRule: ChallengeTwistRule
     private let onFinish: ((Bool) -> Void)?
 
     init(mode: ABPlayerModel.Mode, context: ModelContext, pacerPreset: RhythmPreset? = nil, pacerMinutes: Int? = nil,
+         baseRate: Double = 1.0, twistRule: ChallengeTwistRule = .none,
          onFinish: ((Bool) -> Void)? = nil) {
         _m = StateObject(wrappedValue: ABPlayerModel(mode: mode, context: context))
         challengePreset = pacerPreset
         challengeMinutes = pacerMinutes
+        self.baseRate = baseRate
+        self.twistRule = twistRule
         self.onFinish = onFinish
     }
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            VideoSurface(player: m.player).ignoresSafeArea()
-                .blur(radius: showPacer && pacer.inBreak ? 30 : 0)
-            if showPacer { EdgePulseOverlayView(engine: pacer) }
-            gestureLayer
-            if controls { controlsLayer.transition(.opacity) }
-            if let left = m.breathingLeft { breathingOverlay(left) }
-            if phase != .active { PrivacyCover() }
+        GeometryReader { geo in
+            let isLandscape = geo.size.width > geo.size.height
+            ZStack {
+                Color.black.ignoresSafeArea()
+                VideoSurface(player: m.player).ignoresSafeArea()
+                    .blur(radius: (showPacer && pacer.inBreak) || m.breathingLeft != nil || blindRemainingSec > 0 ? 30 : 0)
+                if showPacer { EdgePulseOverlayView(engine: pacer) }
+                gestureLayer
+                if controls { controlsLayer(isLandscape: isLandscape).transition(.opacity) }
+
+                // 정중앙은 비워 두고, 일시정지/불러오는 중 상태를 좌측 상단 구석의 작은 캡슐 배지로만 표시
+                if (m.display == .paused || m.display == .loading) && m.breathingLeft == nil && !(showPacer && pacer.inBreak) {
+                    VStack {
+                        HStack {
+                            Button { m.toggle(); scheduleHide() } label: {
+                                HStack(spacing: 5) {
+                                    if m.display == .loading {
+                                        ProgressView().controlSize(.mini).tint(.white)
+                                        Text(verbatim: "불러오는 중").font(.system(size: 11, weight: .semibold))
+                                    } else {
+                                        Image(systemName: "pause.fill").font(.system(size: 10, weight: .bold))
+                                        Text(verbatim: "일시정지").font(.system(size: 11, weight: .semibold))
+                                    }
+                                }
+                                .foregroundStyle(.white.opacity(0.92))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .glassEffect(.regular, in: .capsule)
+                            }
+                            .buttonStyle(.plain)
+                            Spacer()
+                        }
+                        .padding(.leading, 16)
+                        .padding(.top, controls ? 62 : 14)
+                        Spacer()
+                    }
+                }
+
+                // 페이스메이커 브레이크 또는 수동 엣징 스톱 쿨다운: 중앙을 가리지 않는 상단 유리 캡슐
+                if showPacer && pacer.inBreak {
+                    VStack {
+                        CooldownGuideCapsule(remaining: pacer.breakRemainingSec, total: 20, breathIn: pacer.breathIn)
+                            .padding(.horizontal, 16)
+                            .padding(.top, controls ? 62 : 16)
+                        Spacer()
+                    }
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+                if let left = m.breathingLeft {
+                    VStack {
+                        CooldownGuideCapsule(remaining: left, total: m.cooldownSec, breathIn: m.breathIn) {
+                            m.endBreathing()
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.top, controls ? 62 : 16)
+                        Spacer()
+                    }
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+                if blindRemainingSec > 0 && m.breathingLeft == nil {
+                    VStack {
+                        Spacer()
+                        HStack(spacing: 8) {
+                            Image(systemName: "eye.slash.fill").foregroundStyle(AppTheme.neonAmber)
+                            Text(verbatim: "1분 화면 가림 · 진동·오디오 집중 (\(blindRemainingSec)초)")
+                                .font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                            Button("해제") { blindRemainingSec = 0; blindTask?.cancel() }
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(AppTheme.neonAmber)
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .glassEffect(.regular.tint(AppTheme.neonAmber.opacity(0.25)), in: .capsule)
+                        .padding(.bottom, 120)
+                    }
+                }
+                if phase != .active { PrivacyCover() }
+            }
         }
         .overlay(alignment: .top) {
             if let t = m.toast {
-                Text(t).font(.footnote.weight(.semibold))
+                Text(verbatim: t).font(.footnote.weight(.semibold))
                     .padding(.horizontal, 16).padding(.vertical, 9)
                     .glassEffect(.regular, in: .capsule)
                     .padding(.top, 60)
@@ -76,19 +152,37 @@ struct ABLoopPlayerView: View {
         .animation(.snappy, value: m.toast)
         .statusBarHidden(!controls)
         .persistentSystemOverlays(controls ? .automatic : .hidden)
-        .sheet(isPresented: $showClips) { ClipListSheet(model: m) }
+        .sheet(isPresented: $showClips) {
+            ClipListSheet(model: m) {
+                showClips = false
+                showClipFeed = true
+            }
+        }
+        .fullScreenCover(isPresented: $showClipFeed) {
+            if let id = m.mediaID {
+                HighlightShortsFeedView(filter: .currentMedia(id), orderMode: .sequential)
+            }
+        }
         .sheet(isPresented: $showPacerSettings) { PacerCustomizeSheet(engine: pacer, media: m.currentMediaFile) }
         .onAppear {
+            OrientationController.shared.unlockForPlayer()
+            m.baseRate = baseRate
+            pacer.rateFactor = baseRate
+            if twistRule == .reverseKegel30s { m.cooldownSec = max(30, m.cooldownSec) }
             scheduleHide()
             if m.muted { m.flash("스피커라 무음으로 시작해요") }
             if let p = challengePreset {
                 pacer.preset = p
                 if let mins = challengeMinutes { pacer.durationMin = mins }
                 showPacer = true
+                _ = HapticCoachEngine.shared.ensureRunning()
                 pacer.start()
             }
+            if twistRule == .blindMinute { startBlindMinute() }
         }
         .onDisappear {
+            blindTask?.cancel()
+            OrientationController.shared.lockPortrait()
             m.stop(); pacer.pause()
             if onFinish != nil && !reported { reported = true; onFinish?(false) }
         }
@@ -99,7 +193,7 @@ struct ABLoopPlayerView: View {
             onFinish?(true)
         }
         .onChange(of: m.boost) { _, b in
-            pacer.rateFactor = b ? ABPlayerModel.boostRate : 1
+            pacer.rateFactor = b ? max(baseRate, ABPlayerModel.boostRate) : baseRate
             if pacer.source == .music { pacer.alignToVideo(time: m.exactPlaybackTime) }
         }
         .onChange(of: pacer.musicBPM) { _, _ in
@@ -123,6 +217,7 @@ struct ABLoopPlayerView: View {
         .onChange(of: phase) { _, p in
             // 앱이 뒤로 가면 바로 멈추고 소리 끔
             if p != .active { m.pause() }
+            else { HapticCoachEngine.shared.handleForegroundRecovery() }
         }
         // 이어폰을 빼면 바로 무음, 끼우면 소리 켬 (안전장치가 켜져 있을 때)
         .onChange(of: speaker.headphones) { _, h in
@@ -188,21 +283,52 @@ struct ABLoopPlayerView: View {
         }
     }
 
+    private func startBlindMinute() {
+        blindTask?.cancel()
+        blindRemainingSec = 60
+        blindTask = Task { @MainActor in
+            while blindRemainingSec > 0, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                blindRemainingSec -= 1
+            }
+        }
+    }
+
     // MARK: 컨트롤
 
-    private var controlsLayer: some View {
+    private func controlsLayer(isLandscape: Bool) -> some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44)
                 }
                 .glassEffect(.regular.interactive(), in: .circle)
                 .accessibilityLabel("닫기")
-                Text(m.title).font(.subheadline.weight(.semibold)).lineLimit(1).foregroundStyle(.white)
+                Text(verbatim: m.title).font(.subheadline.weight(.semibold)).lineLimit(1).foregroundStyle(.white)
+                if twistRule == .nonDominantHand {
+                    StatusPill(text: "비주손", color: AppTheme.neonAmber)
+                }
                 Spacer()
                 Button {
+                    OrientationController.shared.toggleOrientation(currentIsLandscape: isLandscape)
+                    m.flash(isLandscape ? "세로 화면으로 전환해요" : "가로 화면으로 전환해요")
+                    scheduleHide()
+                } label: {
+                    Image(systemName: isLandscape ? "rectangle.portrait.rotate" : "rectangle.landscape.rotate")
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(width: 44, height: 44)
+                }
+                .glassEffect(.regular.interactive(), in: .circle)
+                .accessibilityLabel(isLandscape ? "세로 전환" : "가로 전환")
+                Button {
                     showPacer.toggle()
-                    if showPacer { pacer.start() } else { pacer.pause() }
+                    if showPacer {
+                        _ = HapticCoachEngine.shared.ensureRunning()
+                        pacer.start()
+                    } else {
+                        pacer.pause()
+                    }
                 } label: {
                     Image(systemName: "metronome").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44)
                 }
@@ -225,27 +351,24 @@ struct ABLoopPlayerView: View {
 
             Spacer()
 
-            // 버튼 모양은 AVPlayer 실제 상태를 따름: 준비 중이면 불러오는 표시, 멈춰 있으면 항상 재생 버튼
-            Button { m.toggle(); scheduleHide() } label: {
-                ZStack {
-                    if m.display == .loading {
-                        ProgressView().controlSize(.large).tint(.white)
-                    } else {
-                        Image(systemName: m.display == .playing ? "pause.fill" : "play.fill")
-                            .font(.system(size: 30, weight: .semibold))
-                    }
-                }
-                .frame(width: 76, height: 76)
-            }
-            .glassEffect(.regular.interactive(), in: .circle)
-            .accessibilityLabel(m.display == .paused ? "재생" : "일시정지")
-
-            Spacer()
-
             VStack(spacing: 12) {
                 if showPacer { PacerMiniControls(engine: pacer) { showPacerSettings = true } }
                 HeatmapTimeline(model: m) { scheduleHide() }
-                HStack {
+                HStack(spacing: 8) {
+                    Button { m.toggle(); scheduleHide() } label: {
+                        Group {
+                            if m.display == .loading {
+                                ProgressView().controlSize(.small).tint(.white)
+                            } else {
+                                Image(systemName: m.display == .playing ? "pause.fill" : "play.fill")
+                                    .font(.system(size: 14, weight: .bold))
+                            }
+                        }
+                        .frame(width: 34, height: 34)
+                    }
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .accessibilityLabel(m.display == .paused ? "재생" : "일시정지")
+
                     PlayTimeText(model: m)
                     Spacer()
                     Button { m.jumpToPeak(); scheduleHide() } label: {
@@ -301,29 +424,6 @@ struct ABLoopPlayerView: View {
         if active { return Glass.regular.tint(Color.orange.opacity(0.7)).interactive() }
         if let t = tint { return Glass.regular.tint(t.opacity(0.55)).interactive() }
         return Glass.regular.interactive()
-    }
-
-    private func breathingOverlay(_ left: Int) -> some View {
-        ZStack {
-            Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
-            VStack(spacing: 22) {
-                Circle()
-                    .fill(Color.blue.opacity(0.25))
-                    .frame(width: 180, height: 180)
-                    .scaleEffect(m.breathIn ? 1.0 : 0.62)
-                    .animation(.easeInOut(duration: 4), value: m.breathIn)
-                    .overlay {
-                        Text(m.breathIn ? "들숨 · 골반 힘 빼기" : "날숨")
-                            .font(.headline)
-                    }
-                Text("\(left)초").font(.system(size: 40, weight: .bold, design: .rounded)).monospacedDigit()
-                Text("충동이 가라앉으면 자동으로 다시 재생해요").font(.subheadline).foregroundStyle(.secondary)
-                Button("지금 재개") { m.endBreathing() }
-                    .buttonStyle(.glass)
-                    .controlSize(.large)
-            }
-        }
-        .transition(.opacity)
     }
 
     private func format(_ s: Double) -> String { playTime(s) }
@@ -396,11 +496,22 @@ private struct HeatmapTimeline: View {
 /// 이 영상의 A-B 구간 목록
 private struct ClipListSheet: View {
     let model: ABPlayerModel
+    var onOpenFeed: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             List {
+                if !model.clips.isEmpty, let onOpenFeed {
+                    Section {
+                        Button {
+                            onOpenFeed()
+                        } label: {
+                            Label("이 영상 클립 세로 피드로 보기", systemImage: "rectangle.stack.fill")
+                                .foregroundStyle(AppTheme.neonViolet)
+                        }
+                    }
+                }
                 if model.clips.isEmpty {
                     Text("A 설정 → B 설정을 누르면 구간이 저장돼요.").foregroundStyle(.secondary)
                 }

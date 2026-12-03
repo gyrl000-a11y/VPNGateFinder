@@ -1,6 +1,60 @@
 import SwiftData
 import SwiftUI
 
+/// 상단 목표 필터: 전체 / 비사정 전용 / 마무리 포함
+enum ChallengeGoalFilter: String, CaseIterable, Identifiable, Hashable {
+    case all = "전체"
+    case nonReleaseOnly = "비사정 전용"
+    case withRelease = "마무리 포함"
+    var id: String { rawValue }
+}
+
+/// 챌린지 마무리 목표 (영상 ON에서도 비사정 엣징 허용)
+enum ChallengeFinishGoal: String, CaseIterable, Hashable {
+    case nonRelease = "비사정 엣징"
+    case releaseAllowed = "마무리 허용"
+}
+
+/// 랜덤 영상 소스
+enum ChallengeVideoSource: String, CaseIterable, Hashable {
+    case randomTag = "랜덤 태그 1개"
+    case staleClips = "오래 안 본 클립"
+    case topRated = "별점 4+"
+    case heatmapPeaks = "히트맵 피크 전용"
+    case videoOff = "영상 OFF"
+}
+
+/// 변주 룰
+enum ChallengeTwistRule: String, CaseIterable, Hashable {
+    case none = "기본 진행"
+    case reverseKegel30s = "스톱 시 역케겔 30초"
+    case blindMinute = "1분 화면 가리고 진동·오디오만"
+    case nonDominantHand = "비주손 사용"
+
+    var detail: String {
+        switch self {
+        case .none: return "별도 제약 없이 리듬과 스톱 규칙만 따라요."
+        case .reverseKegel30s: return "멈출 때마다 30초 동안 역케겔·복식호흡으로 완전히 풀어요."
+        case .blindMinute: return "첫 1분은 화면을 가리고 진동·오디오 박자에만 집중해요."
+        case .nonDominantHand: return "익숙하지 않은 손으로 진행해 감각과 템포 조절력을 높여요."
+        }
+    }
+}
+
+/// 항목별 잠금 슬롯
+enum ChallengeLockSlot: String, CaseIterable, Hashable {
+    case goal, videoSource, preset, stops, playbackRate, twistRule, minutes
+}
+
+/// 잠긴 항목 집합
+struct ChallengeLocks: Equatable {
+    var locked: Set<ChallengeLockSlot> = []
+    func isLocked(_ slot: ChallengeLockSlot) -> Bool { locked.contains(slot) }
+    mutating func toggle(_ slot: ChallengeLockSlot) {
+        if locked.contains(slot) { locked.remove(slot) } else { locked.insert(slot) }
+    }
+}
+
 /// 오늘의 미션 한 장
 struct SoloChallenge: Equatable {
     enum Category: String, CaseIterable {
@@ -28,6 +82,10 @@ struct SoloChallenge: Equatable {
     var preset: RhythmPreset?
     var tag: String?
     var minRating: Int
+    var finishGoal: ChallengeFinishGoal = .nonRelease
+    var videoSource: ChallengeVideoSource = .staleClips
+    var playbackRate: Double = 1.0
+    var twistRule: ChallengeTwistRule = .none
 }
 
 /// 리듬 미션에서 같이 틀 영상
@@ -60,46 +118,205 @@ enum SoloChallengeDirector {
         var tagLastWatched: [String: Date?] = [:]
         var clipCount = 0
         var state: LibidoState = .freeWindow
+        var goalFilter: ChallengeGoalFilter = .all
+        var hasHeatmapPeaks: Bool = false
     }
 
-    static func make(_ c: Context, now: Date = Date(), random: () -> Double = { Double.random(in: 0..<1) }) -> SoloChallenge {
-        func pick<T>(_ a: [T]) -> T { a[min(a.count - 1, Int(random() * Double(a.count)))] }
-
-        // 비축·감도 리셋 중이면 영상 없는 감각 리셋을 먼저 권함
-        var cats: [SoloChallenge.Category] = c.clipCount > 0 ? [.highlightMix, .rhythmControl, .sensoryReset] : [.rhythmControl, .sensoryReset]
-        if c.state == .energySave || c.state == .sensitivityReset {
-            cats = [.sensoryReset, .sensoryReset, .sensoryReset] + cats
+    static func make(_ c: Context, now: Date = Date(), previous: SoloChallenge? = nil,
+                     locks: ChallengeLocks = .init(),
+                     random: () -> Double = { Double.random(in: 0..<1) }) -> SoloChallenge {
+        func pick<T>(_ a: [T]) -> T {
+            let r = min(0.999999, max(0.0, random()))
+            return a[min(a.count - 1, Int(r * Double(a.count)))]
         }
-        let cat = pick(cats)
 
-        switch cat {
-        case .highlightMix:
-            // 최근 7일 안에 덜 본 태그 우선
-            let weekAgo = now.addingTimeInterval(-7 * 86_400)
-            let stale = c.tagLastWatched.filter { ($0.value ?? .distantPast) < weekAgo }.map(\.key).sorted()
-            let tag = stale.isEmpty ? (c.tagLastWatched.keys.sorted().isEmpty ? nil : pick(c.tagLastWatched.keys.sorted())) : pick(stale)
-            let minRating = pick([0, 3, 4])
-            let stops = pick([2, 3, 4])
-            let minutes = pick([6, 8, 10, 12])
-            let days = tag.flatMap { c.tagLastWatched[$0] ?? nil }.map { Int(now.timeIntervalSince($0) / 86_400) }
-            var parts: [String] = []
-            if let t = tag { parts.append(days.map { "\($0)일 안 본 ‘\(t)’" } ?? "‘\(t)’") }
-            if minRating > 0 { parts.append("별점 \(minRating)+") }
-            let head = (parts.isEmpty ? "전체" : parts.joined(separator: " ")) + " 클립 피드"
-            return SoloChallenge(category: cat, title: "\(head) · 스톱-이완 \(stops)회 통과 · \(minutes)분",
-                                 minutes: minutes, stops: stops, preset: pick([nil, .waveInterval]), tag: tag, minRating: minRating)
-        case .rhythmControl:
-            let p = pick(RhythmPreset.allCases)
-            let minutes = pick([6, 8, 10, 12])
-            let extra = p == .edgingBreak ? " · 브레이크 \(max(1, minutes * 60 / 80))회" : ""
-            return SoloChallenge(category: cat, title: "\(p.title) 페이스 메이커 \(minutes)분 완주\(extra)",
-                                 minutes: minutes, stops: 0, preset: p, tag: nil, minRating: 0)
-        case .sensoryReset:
-            let minutes = pick([6, 8, 10])
-            let p = pick([RhythmPreset.waveInterval, .edgingBreak])
-            return SoloChallenge(category: cat, title: "영상 OFF · 진동/이어폰 페이스 메이커만으로 \(minutes)분 비사정 엣징",
-                                 minutes: minutes, stops: 0, preset: p, tag: nil, minRating: 0)
+        // 카테고리 후보 구성
+        var cats: [SoloChallenge.Category]
+        switch c.goalFilter {
+        case .all:
+            cats = c.clipCount > 0 ? [.highlightMix, .rhythmControl, .sensoryReset] : [.rhythmControl, .sensoryReset]
+            if c.state == .energySave || c.state == .sensitivityReset {
+                cats = [.sensoryReset, .sensoryReset, .sensoryReset] + cats
+            }
+        case .nonReleaseOnly:
+            // 비사정 전용에서도 영상 ON(.highlightMix, .rhythmControl) 허용
+            cats = c.clipCount > 0 ? [.highlightMix, .rhythmControl, .sensoryReset] : [.rhythmControl, .sensoryReset]
+        case .withRelease:
+            cats = c.clipCount > 0 ? [.highlightMix, .rhythmControl] : [.rhythmControl]
         }
+
+        // 잠긴 영상 소스가 videoOff면 sensoryReset, 영상 소스면 영상 ON 카테고리 유지
+        let cat: SoloChallenge.Category
+        if let prev = previous, locks.isLocked(.videoSource) {
+            if prev.videoSource == .videoOff {
+                cat = .sensoryReset
+            } else {
+                cat = prev.category == .sensoryReset ? (c.clipCount > 0 ? .highlightMix : .rhythmControl) : prev.category
+            }
+        } else {
+            cat = pick(cats)
+        }
+
+        // 목표(비사정 엣징 / 마무리 허용)
+        let finishGoal: ChallengeFinishGoal
+        if let prev = previous, locks.isLocked(.goal) {
+            finishGoal = prev.finishGoal
+        } else {
+            switch c.goalFilter {
+            case .nonReleaseOnly: finishGoal = .nonRelease
+            case .withRelease: finishGoal = .releaseAllowed
+            case .all:
+                if cat == .sensoryReset || c.state == .energySave || c.state == .sensitivityReset {
+                    finishGoal = .nonRelease
+                } else {
+                    finishGoal = pick([.nonRelease, .nonRelease, .releaseAllowed])
+                }
+            }
+        }
+
+        // 페이스메이커 커브 (4종)
+        let preset: RhythmPreset?
+        if let prev = previous, locks.isLocked(.preset) {
+            preset = prev.preset ?? pick(RhythmPreset.allCases)
+        } else {
+            preset = cat == .sensoryReset ? pick([RhythmPreset.waveInterval, .edgingBreak, .randomSurprise]) : pick(RhythmPreset.allCases)
+        }
+
+        // 랜덤 스톱 (3~6회)
+        let stops: Int
+        if let prev = previous, locks.isLocked(.stops) {
+            stops = prev.stops
+        } else {
+            stops = pick([3, 4, 5, 6])
+        }
+
+        // 구간 배속 (0.75x / 1.0x / 1.25x)
+        let playbackRate: Double
+        if let prev = previous, locks.isLocked(.playbackRate) {
+            playbackRate = prev.playbackRate
+        } else {
+            playbackRate = cat == .sensoryReset ? 1.0 : pick([0.75, 1.0, 1.25])
+        }
+
+        // 변주 룰
+        let twistRule: ChallengeTwistRule
+        if let prev = previous, locks.isLocked(.twistRule) {
+            twistRule = prev.twistRule
+        } else {
+            let twistPool: [ChallengeTwistRule] = cat == .sensoryReset
+                ? [.none, .reverseKegel30s, .nonDominantHand]
+                : ChallengeTwistRule.allCases
+            twistRule = pick(twistPool)
+        }
+
+        // 시간(분)
+        let minutes: Int
+        if let prev = previous, locks.isLocked(.minutes) {
+            minutes = prev.minutes
+        } else {
+            minutes = cat == .sensoryReset ? pick([6, 8, 10]) : pick([6, 8, 10, 12])
+        }
+
+        // 영상 소스 & 태그
+        let weekAgo = now.addingTimeInterval(-7 * 86_400)
+        let staleTags = c.tagLastWatched.filter { ($0.value ?? .distantPast) < weekAgo }.map(\.key).sorted()
+        let allTags = c.tagLastWatched.keys.sorted()
+
+        let videoSource: ChallengeVideoSource
+        var selectedTag: String? = nil
+        var minRating = 0
+
+        if cat == .sensoryReset {
+            videoSource = .videoOff
+        } else if let prev = previous, locks.isLocked(.videoSource), prev.videoSource != .videoOff {
+            videoSource = prev.videoSource
+            selectedTag = prev.tag
+            minRating = prev.minRating
+        } else {
+            var sources: [ChallengeVideoSource] = [.staleClips, .topRated]
+            if !allTags.isEmpty { sources.insert(.randomTag, at: 0) }
+            if c.hasHeatmapPeaks { sources.append(.heatmapPeaks) }
+            videoSource = pick(sources)
+        }
+
+        switch videoSource {
+        case .randomTag:
+            if selectedTag == nil {
+                selectedTag = staleTags.isEmpty ? (allTags.isEmpty ? nil : pick(allTags)) : pick(staleTags)
+            }
+        case .staleClips:
+            if selectedTag == nil, !staleTags.isEmpty {
+                selectedTag = pick(staleTags)
+            }
+        case .topRated:
+            minRating = 4
+        case .heatmapPeaks, .videoOff:
+            break
+        }
+
+        let title = buildTitle(
+            category: cat,
+            videoSource: videoSource,
+            tag: selectedTag,
+            tagLastWatched: c.tagLastWatched,
+            minRating: minRating,
+            preset: preset,
+            stops: stops,
+            minutes: minutes,
+            finishGoal: finishGoal,
+            playbackRate: playbackRate,
+            twistRule: twistRule,
+            now: now
+        )
+
+        return SoloChallenge(
+            category: cat,
+            title: title,
+            minutes: minutes,
+            stops: stops,
+            preset: preset,
+            tag: selectedTag,
+            minRating: minRating,
+            finishGoal: finishGoal,
+            videoSource: videoSource,
+            playbackRate: playbackRate,
+            twistRule: twistRule
+        )
+    }
+
+    private static func buildTitle(
+        category: SoloChallenge.Category,
+        videoSource: ChallengeVideoSource,
+        tag: String?,
+        tagLastWatched: [String: Date?],
+        minRating: Int,
+        preset: RhythmPreset?,
+        stops: Int,
+        minutes: Int,
+        finishGoal: ChallengeFinishGoal,
+        playbackRate: Double,
+        twistRule: ChallengeTwistRule,
+        now: Date
+    ) -> String {
+        if category == .sensoryReset {
+            let goalSuffix = finishGoal == .nonRelease ? "비사정 엣징" : "리듬 완주"
+            let twistText = twistRule == .none ? "" : " · \(twistRule.rawValue)"
+            return "영상 OFF · 진동/이어폰 페이스 메이커만으로 \(minutes)분 \(goalSuffix)\(twistText)"
+        }
+
+        var parts: [String] = []
+        if let t = tag {
+            let days = tagLastWatched[t].flatMap { $0 }.map { Int(now.timeIntervalSince($0) / 86_400) }
+            parts.append(days.map { "\($0)일 안 본 ‘\(t)’" } ?? "‘\(t)’")
+        } else {
+            parts.append(videoSource.rawValue)
+        }
+        if minRating > 0 && videoSource != .topRated { parts.append("별점 \(minRating)+") }
+        let head = parts.joined(separator: " ")
+        let rateText = playbackRate == 1.0 ? "" : " · \(String(format: "%.2gx", playbackRate))"
+        let twistText = twistRule == .none ? "" : " · \(twistRule.rawValue)"
+        let presetText = preset.map { "\($0.title) · " } ?? ""
+        return "\(head) · \(presetText)\(finishGoal.rawValue) · 스톱 \(stops)회 · \(minutes)분\(rateText)\(twistText)"
     }
 
     /// 오늘(또는 어제)까지 이어진 완료 연속 일수
@@ -127,35 +344,62 @@ struct ChallengeCardView: View {
     @State private var running: SoloChallenge?
     @State private var currentLog: ChallengeSessionLog?
     @Query private var heatmaps: [MediaWatchHeatmap]
+    @State private var goalFilter: ChallengeGoalFilter = .all
+    @State private var locks = ChallengeLocks()
     /// 영상 OFF가 아닌 미션에서 보관함 영상을 같이 틀지
     @AppStorage("challenge.media") private var mediaRaw = ChallengeMedia.shuffle.rawValue
     @State private var rolledMedia: ChallengeMedia = .random
 
     private var completedDays: [Date] { logs.filter(\.completed).map(\.date) }
     private var mediaChoice: ChallengeMedia { ChallengeMedia(rawValue: mediaRaw) ?? .shuffle }
-    /// 영상 OFF(감각 리셋)가 아니고 보관함에 영상이 있으면 영상 옵션을 보여 줌
-    private var videoAllowed: Bool { challenge.map { $0.category == .rhythmControl } == true && !media.isEmpty }
+    private var videoAllowed: Bool { challenge.map { $0.category != .sensoryReset } == true && !media.isEmpty }
     private var effectiveMedia: ChallengeMedia { mediaChoice == .shuffle ? rolledMedia : mediaChoice }
 
     var body: some View {
         OLEDScroll {
+            BentoCard {
+                SectionHeaderRow("목표 필터")
+                ChipPicker(options: ChallengeGoalFilter.allCases, selection: $goalFilter,
+                           title: { $0.rawValue }, color: AppTheme.neonViolet)
+                MicroCaption("영상 ON 상태에서도 비사정 엣징을 고를 수 있어요.")
+            }
+
             if let c = challenge {
-                BentoCard(accent: AppTheme.neonViolet) {
-                    StatusPill(text: c.category.title, color: AppTheme.neonViolet, icon: c.category.symbol)
-                    Text(verbatim: c.title).font(.system(size: 20, weight: .bold)).foregroundStyle(AppTheme.textPrimary)
+                BentoCard(accent: c.finishGoal == .nonRelease ? AppTheme.neonCyan : AppTheme.neonViolet) {
+                    HStack {
+                        StatusPill(text: c.category.title, color: AppTheme.neonViolet, icon: c.category.symbol)
+                        StatusPill(text: c.finishGoal.rawValue,
+                                   color: c.finishGoal == .nonRelease ? AppTheme.neonCyan : AppTheme.neonAmber)
+                        Spacer()
+                        if !locks.locked.isEmpty {
+                            Button("잠금 해제") { locks = .init() }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AppTheme.textSecondary)
+                        }
+                    }
+                    Text(verbatim: c.title).font(.system(size: 19, weight: .bold)).foregroundStyle(AppTheme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     if let p = c.preset {
                         MicroCaption("페이스 메이커: \(p.title) — \(p.detail)")
                     }
-                    if videoAllowed {
-                        StatusPill(text: "영상: " + effectiveMedia.title, color: AppTheme.neonAmber, icon: "play.rectangle")
+                    if c.twistRule != .none {
+                        MicroCaption("변주 룰: \(c.twistRule.detail)", color: AppTheme.neonAmber)
                     }
+                    Hairline()
+                    lockRow("목표", c.finishGoal.rawValue, slot: .goal)
+                    lockRow("영상 소스", c.videoSource.rawValue + (c.tag.map { " (\($0))" } ?? ""), slot: .videoSource)
+                    lockRow("페이스 메이커", c.preset?.title ?? "파도 변속", slot: .preset)
+                    lockRow("스톱 횟수", "\(c.stops)회", slot: .stops)
+                    lockRow("구간 배속", String(format: "%.2gx", c.playbackRate), slot: .playbackRate)
+                    lockRow("변주 룰", c.twistRule.rawValue, slot: .twistRule)
+                    lockRow("목표 시간", "\(c.minutes)분", slot: .minutes)
+                    MicroCaption("잠금 아이콘을 누르면 그 조건만 고정하고 나머지만 다시 뽑아요.")
                 }
             }
 
             if videoAllowed {
                 BentoCard {
-                    SectionHeaderRow("영상과 함께")
+                    SectionHeaderRow("영상 재생 방식")
                     ChipPicker(options: ChallengeMedia.allCases, selection: Binding(get: { mediaChoice }, set: { mediaRaw = $0.rawValue; reroll() }),
                                title: { $0.title }, color: AppTheme.neonAmber)
                     MicroCaption(mediaChoice.caption)
@@ -193,7 +437,8 @@ struct ChallengeCardView: View {
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaBar(edge: .bottom) {
             HStack(spacing: 10) {
-                PrimaryActionButton(title: "다시 뽑기", icon: "dice", color: AppTheme.textPrimary, filled: false) { reroll() }
+                PrimaryActionButton(title: locks.locked.isEmpty ? "다시 뽑기" : "잠금 외 다시 뽑기",
+                                    icon: "dice", color: AppTheme.textPrimary, filled: false) { reroll() }
                 PrimaryActionButton(title: "지금 시작", icon: "play.fill", color: AppTheme.neonViolet) { start() }
                     .disabled(challenge == nil)
             }
@@ -202,7 +447,30 @@ struct ChallengeCardView: View {
         .fullScreenCover(item: Binding(get: { running.map(RunningChallenge.init) }, set: { if $0 == nil { running = nil } })) { r in
             runner(r.challenge)
         }
+        .onChange(of: goalFilter) { _, _ in reroll() }
         .onAppear { if challenge == nil { reroll() } }
+    }
+
+    private func lockRow(_ label: String, _ value: String, slot: ChallengeLockSlot) -> some View {
+        let locked = locks.isLocked(slot)
+        return Button {
+            locks.toggle(slot)
+        } label: {
+            HStack(spacing: 8) {
+                Text(verbatim: label).font(AppTheme.caption).foregroundStyle(AppTheme.textSecondary)
+                Spacer()
+                Text(verbatim: value).font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(locked ? AppTheme.neonAmber : AppTheme.textPrimary)
+                    .lineLimit(1)
+                Image(systemName: locked ? "lock.fill" : "lock.open")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(locked ? AppTheme.neonAmber : AppTheme.textTertiary)
+            }
+            .padding(.vertical, 3)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(label) \(value) \(locked ? "잠금" : "잠금 해제")")
     }
 
     struct RunningChallenge: Identifiable {
@@ -214,9 +482,22 @@ struct ChallengeCardView: View {
     private func runner(_ c: SoloChallenge) -> some View {
         switch c.category {
         case .highlightMix:
-            HighlightShortsFeedView(filter: c.tag.map { HighlightShortsFeedView.Filter.tag($0) }
-                                        ?? (c.minRating >= 4 ? HighlightShortsFeedView.Filter.topRated : .all),
-                                    pacerPreset: c.preset, goal: (c.minutes, c.stops)) { done in finish(done) }
+            let feedFilter: HighlightFeedBuilder.FeedFilter = {
+                switch c.videoSource {
+                case .heatmapPeaks: return .heatmapPeaks
+                case .topRated: return .topRated
+                case .staleClips: return c.tag.map { .tag($0) } ?? .staleClips
+                case .randomTag: return c.tag.map { .tag($0) } ?? .all
+                case .videoOff: return .all
+                }
+            }()
+            HighlightShortsFeedView(
+                filter: feedFilter,
+                pacerPreset: c.preset,
+                goal: (c.minutes, c.stops),
+                baseRate: c.playbackRate,
+                twistRule: c.twistRule
+            ) { done in finish(done) }
         case .rhythmControl where videoAllowed && effectiveMedia != .off:
             videoRunner(c)
         case .rhythmControl, .sensoryReset:
@@ -230,21 +511,39 @@ struct ChallengeCardView: View {
         let highlights = HighlightSource.build(items: media, clips: clips, heatmaps: heatmaps)
         switch effectiveMedia {
         case .feed where !highlights.isEmpty:
-            HighlightShortsFeedView(filter: .all, pacerPreset: c.preset ?? .waveInterval, goal: (c.minutes, 0)) { done in finish(done) }
+            HighlightShortsFeedView(
+                filter: c.videoSource == .heatmapPeaks ? .heatmapPeaks : .all,
+                pacerPreset: c.preset ?? .waveInterval,
+                goal: (c.minutes, c.stops),
+                baseRate: c.playbackRate,
+                twistRule: c.twistRule
+            ) { done in finish(done) }
         case .highlight where !highlights.isEmpty:
-            ABLoopPlayerView(mode: .reel(HighlightSource.weightedOrder(highlights)), context: ctx,
-                             pacerPreset: c.preset ?? .waveInterval, pacerMinutes: c.minutes) { done in finish(done) }
+            ABLoopPlayerView(
+                mode: .reel(HighlightSource.weightedOrder(highlights)),
+                context: ctx,
+                pacerPreset: c.preset ?? .waveInterval,
+                pacerMinutes: c.minutes,
+                baseRate: c.playbackRate,
+                twistRule: c.twistRule
+            ) { done in finish(done) }
         default:
             if let item = media.randomElement() {
-                ABLoopPlayerView(mode: .single(item), context: ctx,
-                                 pacerPreset: c.preset ?? .waveInterval, pacerMinutes: c.minutes) { done in finish(done) }
+                ABLoopPlayerView(
+                    mode: .single(item),
+                    context: ctx,
+                    pacerPreset: c.preset ?? .waveInterval,
+                    pacerMinutes: c.minutes,
+                    baseRate: c.playbackRate,
+                    twistRule: c.twistRule
+                ) { done in finish(done) }
             }
         }
     }
 
     private func reroll() {
-        // '무작위'면 미션마다 영상 방식도 섞음 (하이라이트가 없으면 랜덤 영상)
-        let hasHighlights = !clips.isEmpty || heatmaps.contains { $0.buckets.contains { $0 > 0 } }
+        let hasPeaks = heatmaps.contains { $0.buckets.contains { $0 > 0 } }
+        let hasHighlights = !clips.isEmpty || hasPeaks
         rolledMedia = (hasHighlights ? [.random, .highlight, .feed] : [ChallengeMedia.random]).randomElement() ?? .random
         var tagLast: [String: Date?] = [:]
         for m in media {
@@ -254,7 +553,14 @@ struct ChallengeCardView: View {
             }
         }
         let state = LibidoStateEngine.evaluate(LibidoQuickLog.input(context: ctx).0).state
-        challenge = SoloChallengeDirector.make(.init(tagLastWatched: tagLast, clipCount: clips.count, state: state))
+        let context = SoloChallengeDirector.Context(
+            tagLastWatched: tagLast,
+            clipCount: clips.count,
+            state: state,
+            goalFilter: goalFilter,
+            hasHeatmapPeaks: hasPeaks
+        )
+        challenge = SoloChallengeDirector.make(context, previous: challenge, locks: locks)
     }
 
     private func start() {

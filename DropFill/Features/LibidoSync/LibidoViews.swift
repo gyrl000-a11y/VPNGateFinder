@@ -138,8 +138,8 @@ struct LibidoSyncDashboardView: View {
 
             BentoCard {
                 NavigationLink { SoloLogEditorView() } label: {
-                    BentoRow(icon: "calendar.badge.plus", color: AppTheme.neonAmber, title: "날짜·횟수 직접 입력",
-                             caption: "지난 기록을 달력에서 한꺼번에 적어요.")
+                    BentoRow(icon: "calendar.badge.plus", color: AppTheme.neonAmber, title: "통합 활동 달력",
+                             caption: "솔로·비사정 엣징·관계 기록을 날짜별로 추가·수정·삭제해요.")
                 }
                 .buttonStyle(.plain)
             }
@@ -149,7 +149,8 @@ struct LibidoSyncDashboardView: View {
                     SectionHeaderRow("최근 기록")
                     ForEach(Array(logs.prefix(12))) { l in
                         HStack {
-                            Text(verbatim: l.kind.title + (l.kind == .soloRelease && l.count > 1 ? " \(l.count)회" : "")
+                            Text(verbatim: l.kind.title
+                                 + ((l.kind == .soloRelease || l.kind == .soloEdgingOnly) && l.count > 1 ? " \(l.count)회" : "")
                                  + (l.kind == .partnerIntimacy && !l.released ? " (비사정)" : ""))
                                 .font(AppTheme.label).foregroundStyle(AppTheme.textPrimary)
                             if let s = l.conditionScore {
@@ -160,7 +161,12 @@ struct LibidoSyncDashboardView: View {
                                 .font(AppTheme.caption).foregroundStyle(AppTheme.textSecondary)
                         }
                         .contextMenu {
-                            Button("지우기", systemImage: "trash", role: .destructive) { ctx.delete(l); try? ctx.save() }
+                            Button("지우기", systemImage: "trash", role: .destructive) {
+                                ctx.delete(l)
+                                try? ctx.save()
+                                LibidoNotifier.reschedule(context: ctx)
+                                tick = Date()
+                            }
                         }
                     }
                     MicroCaption("기록을 길게 누르면 지울 수 있어요.", color: AppTheme.textTertiary)
@@ -177,7 +183,7 @@ struct LibidoSyncDashboardView: View {
         .safeAreaBar(edge: .bottom) {
             HStack(spacing: 8) {
                 quick("솔로 완료", "plus", AppTheme.neonAmber) { LibidoQuickLog.addSoloToday(context: ctx); tick = Date() }
-                quick("엣징(비사정)", "hand.raised", AppTheme.neonViolet) { LibidoQuickLog.record(type: .soloEdgingOnly, context: ctx); tick = Date() }
+                quick("엣징(비사정)", "hand.raised", AppTheme.neonCyan) { LibidoQuickLog.record(type: .soloEdgingOnly, context: ctx); tick = Date() }
                 quick("관계", "heart", AppTheme.neonPink) { partnerSheet = true }
             }
             .padding(.horizontal, 16).padding(.bottom, 6)
@@ -316,7 +322,7 @@ private struct EnergySaveSettingsSheet: View {
     }
 }
 
-// MARK: - 자위일·횟수 직접 입력
+// MARK: - 통합 활동 달력 (솔로 · 비사정 엣징 · 파트너 관계)
 
 struct SoloLogEditorView: View {
     @Environment(\.modelContext) private var ctx
@@ -325,34 +331,82 @@ struct SoloLogEditorView: View {
     @State private var selected: Set<Date> = []
     @State private var editing: PickedDay?
 
-    private let cal = Calendar.current
-    private var solos: [LibidoLog] { logs.filter { $0.kind == .soloRelease } }
+    private let cal = CycleCalculator.calendar
+    private var events: [LibidoInput.Event] {
+        logs.map { .init(kind: $0.kind, date: $0.timestamp, count: $0.count, score: $0.conditionScore) }
+    }
 
-    private func count(on d: Date) -> Int {
-        solos.filter { cal.isDate($0.timestamp, inSameDayAs: d) }.reduce(0) { $0 + $1.count }
+    private func summary(on d: Date) -> DayActivitySummary {
+        DayActivitySummary.summarize(events, on: d, calendar: cal)
+    }
+
+    private var monthSummary: DayActivitySummary {
+        let monthEvents = events.filter { cal.isDate($0.date, equalTo: month, toGranularity: .month) }
+        var out = DayActivitySummary()
+        for e in monthEvents {
+            switch e.kind {
+            case .soloRelease: out.soloCount += max(1, e.count)
+            case .soloEdgingOnly: out.edgingCount += max(1, e.count)
+            case .partnerIntimacy: out.partnerCount += 1
+            }
+        }
+        return out
     }
 
     var body: some View {
+        let ms = monthSummary
         OLEDScroll {
             BentoCard {
-                SoloMonthGrid(month: $month, selected: $selected, count: count(on:)) { d in editing = PickedDay(date: d) }
-                MicroCaption("날짜를 길게 누르면 여러 날을 골라 한 번에 넣을 수 있어요. 숫자는 그날 횟수예요.")
+                SoloMonthGrid(month: $month, selected: $selected, summary: summary(on:)) { d in editing = PickedDay(date: d) }
+                Hairline()
+                HStack(spacing: 14) {
+                    legendDot("솔로", AppTheme.neonAmber)
+                    legendDot("비사정 엣징", AppTheme.neonCyan)
+                    legendDot("파트너 관계", AppTheme.neonPink)
+                }
+                MicroCaption("날짜를 누르면 3가지 활동을 모두 추가·수정·삭제할 수 있어요. 길게 누르면 여러 날을 골라 솔로 1회씩 넣어요.")
+            }
+            BentoCard {
+                SectionHeaderRow("이번 달 합계")
+                HStack(spacing: 10) {
+                    monthStat("솔로", ms.soloCount, AppTheme.neonAmber)
+                    monthStat("비사정 엣징", ms.edgingCount, AppTheme.neonCyan)
+                    monthStat("파트너 관계", ms.partnerCount, AppTheme.neonPink)
+                }
             }
             if !selected.isEmpty {
-                PrimaryActionButton(title: "선택한 \(selected.count)일에 1회씩 추가", icon: "plus", color: AppTheme.neonAmber) {
+                PrimaryActionButton(title: "선택한 \(selected.count)일에 솔로 1회씩 추가", icon: "plus", color: AppTheme.neonAmber) {
                     for d in selected { addOne(on: d) }
                     selected = []
                 }
                 PrimaryActionButton(title: "선택 해제", color: AppTheme.textPrimary, filled: false) { selected = [] }
             }
         }
-        .navigationTitle("솔로 기록")
+        .navigationTitle("통합 활동 달력")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $editing) { p in DayCountSheet(date: p.date) }
+        .sheet(item: $editing) { p in DayActivitySheet(date: p.date) }
+    }
+
+    private func legendDot(_ title: String, _ color: Color) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(verbatim: title).font(AppTheme.caption).foregroundStyle(AppTheme.textSecondary)
+        }
+    }
+
+    private func monthStat(_ title: String, _ count: Int, _ color: Color) -> some View {
+        VStack(spacing: 4) {
+            Text(verbatim: "\(count)회").font(.system(size: 18, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(color)
+            Text(verbatim: title).font(AppTheme.caption).foregroundStyle(AppTheme.textSecondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .background(AppTheme.bgElevated2, in: .rect(cornerRadius: 12))
     }
 
     private func addOne(on d: Date) {
-        if let l = solos.first(where: { cal.isDate($0.timestamp, inSameDayAs: d) }) {
+        if let l = logs.first(where: { $0.kind == .soloRelease && cal.isDate($0.timestamp, inSameDayAs: d) }) {
             l.count += 1
         } else {
             let noon = cal.date(bySettingHour: 21, minute: 0, second: 0, of: d) ?? d
@@ -366,7 +420,7 @@ struct SoloLogEditorView: View {
 private struct SoloMonthGrid: View {
     @Binding var month: Date
     @Binding var selected: Set<Date>
-    let count: (Date) -> Int
+    let summary: (Date) -> DayActivitySummary
     let onTap: (Date) -> Void
     private let cal = CycleCalculator.calendar
 
@@ -380,7 +434,7 @@ private struct SoloMonthGrid: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack {
-                Text(start.formatted(.dateTime.year().month(.wide).locale(Locale(identifier: "ko_KR")))).font(.headline)
+                Text(verbatim: start.formatted(.dateTime.year().month(.wide).locale(Locale(identifier: "ko_KR")))).font(.headline)
                 Spacer()
                 Button { month = cal.date(byAdding: .month, value: -1, to: start) ?? month } label: { Image(systemName: "chevron.left") }
                 Button { month = cal.date(byAdding: .month, value: 1, to: start) ?? month } label: { Image(systemName: "chevron.right") }
@@ -388,19 +442,32 @@ private struct SoloMonthGrid: View {
             }
             .buttonStyle(.borderless)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
-                ForEach(["일", "월", "화", "수", "목", "금", "토"], id: \.self) { Text($0).font(.caption2).foregroundStyle(.secondary) }
+                ForEach(["일", "월", "화", "수", "목", "금", "토"], id: \.self) {
+                    Text(verbatim: $0).font(.caption2).foregroundStyle(.secondary)
+                }
                 ForEach(Array(cells.enumerated()), id: \.offset) { _, d in
                     if let d {
-                        let n = count(d)
+                        let s = summary(d)
                         let future = d > Date()
                         let isSel = selected.contains(d)
-                        VStack(spacing: 2) {
-                            Text("\(cal.component(.day, from: d))").font(.callout.monospacedDigit())
-                            Text(n > 0 ? (n >= 5 ? "5+" : "\(n)") : " ").font(.caption2.weight(.bold)).foregroundStyle(AppTheme.neonAmber)
+                        VStack(spacing: 3) {
+                            Text(verbatim: "\(cal.component(.day, from: d))").font(.callout.monospacedDigit())
+                            HStack(spacing: 3) {
+                                if s.soloCount > 0 {
+                                    Circle().fill(AppTheme.neonAmber).frame(width: 5, height: 5)
+                                }
+                                if s.edgingCount > 0 {
+                                    Circle().fill(AppTheme.neonCyan).frame(width: 5, height: 5)
+                                }
+                                if s.partnerCount > 0 {
+                                    Circle().fill(AppTheme.neonPink).frame(width: 5, height: 5)
+                                }
+                            }
+                            .frame(height: 6)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 42)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                         .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(isSel ? AppTheme.neonAmber.opacity(0.3) : (n > 0 ? AppTheme.neonAmber.opacity(0.1) : Color.clear)))
+                            .fill(isSel ? AppTheme.neonAmber.opacity(0.3) : (s.hasAny ? Color.white.opacity(0.06) : Color.clear)))
                         .opacity(future ? 0.3 : 1)
                         .contentShape(Rectangle())
                         .onTapGesture {
@@ -408,9 +475,9 @@ private struct SoloMonthGrid: View {
                             if !selected.isEmpty { toggle(d) } else { onTap(d) }
                         }
                         .onLongPressGesture { if !future { toggle(d) } }
-                        .accessibilityLabel("\(cal.component(.day, from: d))일, \(n)회")
+                        .accessibilityLabel("\(cal.component(.day, from: d))일, 솔로 \(s.soloCount)회, 엣징 \(s.edgingCount)회, 관계 \(s.partnerCount)회")
                     } else {
-                        Color.clear.frame(height: 42)
+                        Color.clear.frame(height: 44)
                     }
                 }
             }
@@ -421,27 +488,120 @@ private struct SoloMonthGrid: View {
     private func toggle(_ d: Date) { if selected.contains(d) { selected.remove(d) } else { selected.insert(d) } }
 }
 
-private struct DayCountSheet: View {
+private struct DayActivitySheet: View {
     let date: Date
     @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \LibidoLog.timestamp) private var logs: [LibidoLog]
-    @State private var count = 0
-    @State private var time: LibidoLog.TimeOfDay?
 
-    private var existing: LibidoLog? {
-        logs.first { $0.kind == .soloRelease && Calendar.current.isDate($0.timestamp, inSameDayAs: date) }
-    }
+    @State private var soloCount = 0
+    @State private var soloTime: LibidoLog.TimeOfDay?
+    @State private var edgingCount = 0
+    @State private var hasPartner = false
+    @State private var partnerScore = 4
+    @State private var partnerReleased = true
+    @State private var editingPartnerID: UUID?
+
+    private var cal: Calendar { CycleCalculator.calendar }
+    private var dayLogs: [LibidoLog] { logs.filter { cal.isDate($0.timestamp, inSameDayAs: date) } }
+    private var soloLogs: [LibidoLog] { dayLogs.filter { $0.kind == .soloRelease } }
+    private var edgingLogs: [LibidoLog] { dayLogs.filter { $0.kind == .soloEdgingOnly } }
+    private var partnerLogs: [LibidoLog] { dayLogs.filter { $0.kind == .partnerIntimacy } }
 
     var body: some View {
         NavigationStack {
             OLEDScroll {
-                BentoCard {
-                    StepperRow(title: count == 0 ? "기록 없음" : "횟수", value: $count, range: 0...9, unit: "회")
-                    Hairline()
-                    Text(verbatim: "시간대").font(AppTheme.label).foregroundStyle(AppTheme.textPrimary)
-                    ChipPicker(options: [nil] + LibidoLog.TimeOfDay.allCases.map(Optional.some), selection: $time,
-                               title: { $0?.title ?? "모름" }, color: AppTheme.neonAmber)
+                BentoCard(accent: soloCount > 0 ? AppTheme.neonAmber : nil) {
+                    SectionHeaderRow("솔로 사정")
+                    StepperRow(title: soloCount == 0 ? "기록 없음" : "횟수", value: $soloCount, range: 0...9, unit: "회")
+                    if soloCount > 0 {
+                        Hairline()
+                        Text(verbatim: "시간대").font(AppTheme.label).foregroundStyle(AppTheme.textPrimary)
+                        ChipPicker(options: [nil] + LibidoLog.TimeOfDay.allCases.map(Optional.some), selection: $soloTime,
+                                   title: { $0?.title ?? "모름" }, color: AppTheme.neonAmber)
+                    }
+                }
+
+                BentoCard(accent: edgingCount > 0 ? AppTheme.neonCyan : nil) {
+                    SectionHeaderRow("비사정 엣징")
+                    StepperRow(title: edgingCount == 0 ? "기록 없음" : "횟수",
+                               caption: "사정 없이 엣징만 진행한 횟수예요.",
+                               value: $edgingCount, range: 0...9, unit: "회")
+                }
+
+                BentoCard(accent: (hasPartner || !partnerLogs.isEmpty) ? AppTheme.neonPink : nil) {
+                    SectionHeaderRow("파트너 관계")
+                    if !partnerLogs.isEmpty {
+                        ForEach(partnerLogs) { p in
+                            HStack(spacing: 8) {
+                                Button {
+                                    editingPartnerID = p.id
+                                    hasPartner = true
+                                    partnerScore = p.conditionScore ?? 4
+                                    partnerReleased = p.released
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        StatusPill(text: p.released ? "사정" : "비사정",
+                                                   color: p.released ? AppTheme.neonPink : AppTheme.neonCyan)
+                                        if let sc = p.conditionScore {
+                                            Text(verbatim: "컨디션 \(sc)/5").font(AppTheme.label).foregroundStyle(AppTheme.textPrimary)
+                                        }
+                                        if editingPartnerID == p.id {
+                                            Text(verbatim: "수정 중").font(AppTheme.caption).foregroundStyle(AppTheme.neonPink)
+                                        }
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                Spacer()
+                                Button(role: .destructive) {
+                                    deletePartner(p)
+                                } label: {
+                                    Image(systemName: "trash").foregroundStyle(AppTheme.neonCrimson)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("관계 기록 삭제")
+                            }
+                            Hairline()
+                        }
+                    }
+
+                    ToggleRow(title: editingPartnerID != nil ? "선택한 관계 수정" : "파트너 관계 기록",
+                              caption: "끄고 저장하면 선택된 관계 기록이 지워져요.",
+                              isOn: $hasPartner, tint: AppTheme.neonPink)
+
+                    if hasPartner {
+                        Hairline()
+                        Text(verbatim: "컨디션").font(AppTheme.label).foregroundStyle(AppTheme.textPrimary)
+                        ChipPicker(options: [1, 2, 3, 4, 5], selection: $partnerScore, title: { "\($0)" }, color: AppTheme.neonPink)
+                        Hairline()
+                        ToggleRow(title: "사정했어요",
+                                  caption: partnerReleased
+                                  ? "비축 시간이 0부터 다시 시작되고, 24시간 '관계 후 회복'이 반영돼요."
+                                  : "비사정이면 비축 시간은 그대로 유지돼요.",
+                                  isOn: $partnerReleased, tint: AppTheme.neonPink)
+                    }
+                    if !partnerLogs.isEmpty {
+                        Button {
+                            editingPartnerID = nil
+                            hasPartner = true
+                            partnerScore = 4
+                            partnerReleased = true
+                        } label: {
+                            Label("관계 1건 더 추가", systemImage: "plus.circle")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(AppTheme.neonPink)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                if !dayLogs.isEmpty {
+                    PrimaryActionButton(title: "이 날짜 기록 모두 삭제", icon: "trash", color: AppTheme.neonCrimson, filled: false) {
+                        for l in dayLogs { ctx.delete(l) }
+                        try? ctx.save()
+                        LibidoNotifier.reschedule(context: ctx)
+                        dismiss()
+                    }
                 }
             }
             .navigationTitle(date.formatted(.dateTime.month().day().locale(Locale(identifier: "ko_KR"))))
@@ -450,26 +610,91 @@ private struct DayCountSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("저장") { save(); dismiss() } }
             }
-            .onAppear {
-                count = existing?.count ?? 1
-                time = existing?.timeOfDay.flatMap(LibidoLog.TimeOfDay.init(rawValue:))
-            }
+            .onAppear { load() }
         }
-        .presentationDetents([.height(300)])
+        .presentationDetents([.medium, .large])
         .presentationBackground(AppTheme.bgBase)
     }
 
-    private func save() {
-        if count == 0 {
-            if let e = existing { ctx.delete(e) }
+    private func load() {
+        soloCount = soloLogs.reduce(0) { $0 + max(1, $1.count) }
+        soloTime = soloLogs.first?.timeOfDay.flatMap(LibidoLog.TimeOfDay.init(rawValue:))
+        edgingCount = edgingLogs.reduce(0) { $0 + max(1, $1.count) }
+        if let firstPartner = partnerLogs.first {
+            editingPartnerID = firstPartner.id
+            hasPartner = true
+            partnerScore = firstPartner.conditionScore ?? 4
+            partnerReleased = firstPartner.released
         } else {
-            let hour = time == .morning ? 9 : time == .afternoon ? 15 : 22
-            let at = min(Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: date) ?? date, Date())
-            let l = existing ?? { let n = LibidoLog(kind: .soloRelease, at: at); ctx.insert(n); return n }()
-            l.count = count
-            l.timeOfDay = time?.rawValue
-            if time != nil { l.timestamp = at }
+            editingPartnerID = nil
+            hasPartner = false
+            partnerScore = 4
+            partnerReleased = true
         }
+    }
+
+    private func deletePartner(_ p: LibidoLog) {
+        if editingPartnerID == p.id {
+            editingPartnerID = nil
+            hasPartner = false
+        }
+        ctx.delete(p)
+        try? ctx.save()
+        LibidoNotifier.reschedule(context: ctx)
+    }
+
+    private func clampedDate(hour: Int) -> Date {
+        let at = cal.date(bySettingHour: hour, minute: 0, second: 0, of: date) ?? date
+        return min(at, Date())
+    }
+
+    private func save() {
+        // 1. 솔로 사정
+        if soloCount == 0 {
+            for l in soloLogs { ctx.delete(l) }
+        } else {
+            let hour = soloTime == .morning ? 9 : soloTime == .afternoon ? 15 : 22
+            let at = clampedDate(hour: hour)
+            let primary = soloLogs.first ?? {
+                let n = LibidoLog(kind: .soloRelease, at: at)
+                ctx.insert(n)
+                return n
+            }()
+            for extra in soloLogs.dropFirst() { ctx.delete(extra) }
+            primary.count = soloCount
+            primary.timeOfDay = soloTime?.rawValue
+            if soloTime != nil { primary.timestamp = at }
+        }
+
+        // 2. 비사정 엣징
+        if edgingCount == 0 {
+            for l in edgingLogs { ctx.delete(l) }
+        } else {
+            let at = clampedDate(hour: 21)
+            let primary = edgingLogs.first ?? {
+                let n = LibidoLog(kind: .soloEdgingOnly, at: at)
+                ctx.insert(n)
+                return n
+            }()
+            for extra in edgingLogs.dropFirst() { ctx.delete(extra) }
+            primary.count = edgingCount
+        }
+
+        // 3. 파트너 관계
+        if hasPartner {
+            if let eid = editingPartnerID, let existing = partnerLogs.first(where: { $0.id == eid }) {
+                existing.conditionScore = partnerScore
+                existing.count = partnerReleased ? 1 : 0
+            } else {
+                let at = clampedDate(hour: 22)
+                let p = LibidoLog(kind: .partnerIntimacy, at: at, count: partnerReleased ? 1 : 0)
+                p.conditionScore = partnerScore
+                ctx.insert(p)
+            }
+        } else if let eid = editingPartnerID, let existing = partnerLogs.first(where: { $0.id == eid }) {
+            ctx.delete(existing)
+        }
+
         try? ctx.save()
         LibidoNotifier.reschedule(context: ctx)
     }

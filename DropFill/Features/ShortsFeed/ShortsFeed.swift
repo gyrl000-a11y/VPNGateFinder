@@ -43,7 +43,71 @@ enum HighlightSource {
     }
 }
 
-/// 세로 피드용 AVPlayer 3개(이전·현재·다음)만 유지
+/// 통합 세로 피드 필터·정렬 계산 (순수 함수, 단위 테스트 가능)
+enum HighlightFeedBuilder {
+    enum FeedFilter: Hashable {
+        case all
+        case heatmapPeaks
+        case currentMedia(UUID)
+        case topRated
+        case recent
+        case staleClips
+        case tag(String)
+    }
+
+    enum OrderMode: String, CaseIterable, Hashable {
+        case weightedShuffle = "가중치 셔플"
+        case sequential = "순서대로"
+    }
+
+    struct MediaMeta {
+        var tags: [String]
+        var createdAt: Date
+        var lastPlayedAt: Date?
+    }
+
+    nonisolated static func build(
+        clips: [PlayableClip],
+        mediaByID: [UUID: MediaMeta],
+        filter: FeedFilter,
+        order: OrderMode,
+        now: Date = Date(),
+        random: () -> Double = { Double.random(in: 0..<1) }
+    ) -> [PlayableClip] {
+        var filtered = clips
+        switch filter {
+        case .all:
+            break
+        case .heatmapPeaks:
+            filtered = filtered.filter(\.isAuto)
+        case .currentMedia(let id):
+            filtered = filtered.filter { $0.mediaID == id }
+        case .topRated:
+            filtered = filtered.filter { $0.rating >= 4 }
+        case .recent:
+            let weekAgo = now.addingTimeInterval(-7 * 86_400)
+            filtered = filtered.filter { (mediaByID[$0.mediaID]?.createdAt ?? .distantPast) > weekAgo }
+        case .staleClips:
+            let weekAgo = now.addingTimeInterval(-7 * 86_400)
+            let stale = filtered.filter { ($0.lastPlayedAt ?? mediaByID[$0.mediaID]?.lastPlayedAt ?? .distantPast) < weekAgo }
+            if !stale.isEmpty { filtered = stale }
+        case .tag(let t):
+            filtered = filtered.filter { mediaByID[$0.mediaID]?.tags.contains(t) ?? false }
+        }
+
+        switch order {
+        case .weightedShuffle:
+            return HighlightSource.weightedOrder(filtered, now: now, random: random)
+        case .sequential:
+            return filtered.sorted {
+                if $0.mediaID != $1.mediaID { return $0.title < $1.title }
+                return $0.start < $1.start
+            }
+        }
+    }
+}
+
+/// 세로 피드용 AVPlayer 슬롯 풀 (앞뒤 2칸 미리 준비)
 @MainActor
 @Observable
 final class ShortsPlayerPool: ObservableObject {
@@ -56,13 +120,19 @@ final class ShortsPlayerPool: ObservableObject {
     private(set) var current = 0
     var loopClip = true
     var muted = false { didSet { slots.values.forEach { $0.isMuted = muted } } }
+    var baseRate: Double = 1.0 {
+        didSet {
+            slots.values.forEach { $0.defaultRate = rate }
+            if !paused, let p = slots[current], p.timeControlStatus != .paused { p.rate = rate }
+        }
+    }
     var boost = false {
         didSet {
             slots.values.forEach { $0.defaultRate = rate }   // play()가 이 배속으로 시작
             if !paused, let p = slots[current], p.timeControlStatus != .paused { p.rate = rate }
         }
     }
-    private var rate: Float { boost ? Float(ABPlayerModel.boostRate) : 1 }
+    private var rate: Float { Float(boost ? max(baseRate, ABPlayerModel.boostRate) : baseRate) }
     private(set) var paused = false
     @ObservationIgnored var onAdvance: (() -> Void)?
     /// 현재 칸 기준으로 미리 준비해 둘 앞뒤 칸 수
@@ -77,7 +147,7 @@ final class ShortsPlayerPool: ObservableObject {
 
     func player(for i: Int) -> AVPlayer? { slots[i] }
 
-    /// i번째를 재생하고 앞뒤 하나씩 미리 준비, 범위 밖은 바로 해제
+    /// i번째를 재생하고 앞뒤 미리 준비, 범위 밖은 바로 해제
     func focus(_ i: Int) {
         guard items.indices.contains(i) else { return }
         current = i
@@ -169,9 +239,9 @@ final class ShortsPlayerPool: ObservableObject {
     func tearDown() { for k in Array(slots.keys) { release(k) } }
 }
 
-/// 오프라인 세로 스와이프 하이라이트 피드
+/// 통합 오프라인 세로 스와이프 하이라이트 피드 (전체 클립 릴 / 히트맵 피크 / 현재 영상 클립 / 태그·별점 + 셔플↔순서 + 루프↔자동 다음)
 struct HighlightShortsFeedView: View {
-    enum Filter: Hashable { case all, tag(String), topRated, recent }
+    typealias Filter = HighlightFeedBuilder.FeedFilter
 
     @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var dismiss
@@ -184,63 +254,177 @@ struct HighlightShortsFeedView: View {
     @StateObject private var pacer: RhythmPacerEngine
 
     @State private var filter: Filter
+    @State private var orderMode: HighlightFeedBuilder.OrderMode
     @State private var feed: [PlayableClip] = []
     @State private var position: Int?
     @State private var showUI = true
     @State private var showPacer: Bool
+    @State private var showPacerSettings = false
     @State private var fullVideo: VaultMediaItem?
     @State private var coolLeft: Int?
+    @State private var coolTotal = 25
     @State private var breathIn = true
     @State private var stops = 0
     @State private var startedAt = Date()
+    @State private var blindRemainingSec = 0
+    @State private var blindTask: Task<Void, Never>?
+
+    let baseRate: Double
+    let twistRule: ChallengeTwistRule
     /// 챌린지 목표 (분, 스톱 수) — 있으면 위에 진행 상황 표시
     let goal: (minutes: Int, stops: Int)?
     var onComplete: ((Bool) -> Void)?
 
-    init(filter: Filter = .all, pacerPreset: RhythmPreset? = nil, goal: (minutes: Int, stops: Int)? = nil,
-         onComplete: ((Bool) -> Void)? = nil) {
+    init(
+        filter: Filter = .all,
+        orderMode: HighlightFeedBuilder.OrderMode = .weightedShuffle,
+        loopClip: Bool = true,
+        pacerPreset: RhythmPreset? = nil,
+        goal: (minutes: Int, stops: Int)? = nil,
+        baseRate: Double = 1.0,
+        twistRule: ChallengeTwistRule = .none,
+        onComplete: ((Bool) -> Void)? = nil
+    ) {
         _filter = State(initialValue: filter)
+        _orderMode = State(initialValue: orderMode)
         _showPacer = State(initialValue: pacerPreset != nil)
         _pacer = StateObject(wrappedValue: RhythmPacerEngine(preset: pacerPreset ?? .waveInterval, durationMin: goal?.minutes ?? 10))
         self.goal = goal
+        self.baseRate = baseRate
+        self.twistRule = twistRule
         self.onComplete = onComplete
+        _ = loopClip
     }
 
     private var tags: [String] { Array(Set(media.flatMap(\.tags))).sorted() }
+    private var currentMediaID: UUID? {
+        if feed.indices.contains(pool.current) { return feed[pool.current].mediaID }
+        if case .currentMedia(let id) = filter { return id }
+        return nil
+    }
+    private var currentMediaFile: (id: UUID, url: URL)? {
+        guard feed.indices.contains(pool.current) else { return nil }
+        let c = feed[pool.current]
+        return (c.mediaID, c.fileURL)
+    }
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             if feed.isEmpty {
                 ContentUnavailableView("하이라이트가 없어요", systemImage: "rectangle.stack",
-                                       description: Text("보관함 플레이어에서 A-B 구간을 저장하거나 영상을 몇 번 보면 많이 본 구간이 자동으로 들어와요."))
+                                       description: Text(verbatim: "보관함 플레이어에서 A-B 구간을 저장하거나 영상을 몇 번 보면 많이 본 구간이 자동으로 들어와요."))
                     .foregroundStyle(.white)
             } else {
                 pager
             }
             if showPacer { EdgePulseOverlayView(engine: pacer) }
             if showUI { overlay.transition(.opacity) }
-            if let c = coolLeft { cooldown(c) }
+            if pool.paused && coolLeft == nil && !(showPacer && pacer.inBreak) {
+                VStack {
+                    HStack {
+                        Button { pool.resume() } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "pause.fill").font(.system(size: 10, weight: .bold))
+                                Text(verbatim: "일시정지").font(.system(size: 11, weight: .semibold))
+                            }
+                            .foregroundStyle(.white.opacity(0.92))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .glassEffect(.regular, in: .capsule)
+                        }
+                        .buttonStyle(.plain)
+                        Spacer()
+                    }
+                    .padding(.leading, 14)
+                    .padding(.top, showUI ? 62 : 14)
+                    Spacer()
+                }
+            }
+            if showPacer && pacer.inBreak {
+                VStack {
+                    CooldownGuideCapsule(remaining: pacer.breakRemainingSec, total: 20, breathIn: pacer.breathIn)
+                        .padding(.horizontal, 14)
+                        .padding(.top, 58)
+                    Spacer()
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            if let c = coolLeft {
+                VStack {
+                    CooldownGuideCapsule(remaining: c, total: coolTotal, breathIn: breathIn) {
+                        coolLeft = nil
+                        pool.resume()
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.top, 58)
+                    Spacer()
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            if blindRemainingSec > 0 && coolLeft == nil {
+                VStack {
+                    Spacer()
+                    HStack(spacing: 8) {
+                        Image(systemName: "eye.slash.fill").foregroundStyle(AppTheme.neonAmber)
+                        Text(verbatim: "1분 화면 가림 · 진동·오디오 집중 (\(blindRemainingSec)초)")
+                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                        Button("해제") { blindRemainingSec = 0; blindTask?.cancel() }
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(AppTheme.neonAmber)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .glassEffect(.regular.tint(AppTheme.neonAmber.opacity(0.25)), in: .capsule)
+                    .padding(.bottom, 90)
+                }
+            }
             if phase != .active { PrivacyCover() }
         }
         .preferredColorScheme(.dark)
         .statusBarHidden(!showUI)
         .animation(.easeInOut(duration: 0.2), value: showUI)
+        .sheet(isPresented: $showPacerSettings) { PacerCustomizeSheet(engine: pacer, media: currentMediaFile) }
         .onAppear {
-            // 섞이는 오디오 세션(잠금 화면에 안 뜸) + 스피커면 무음으로 시작
+            // 섞이는 오디오 세션(잠금 화면에 안 뜸) + 스피커면 무음으로 시작 + 햅틱 엔진 복구
             MediaPrivacy.prepareVaultPlayback()
             pool.muted = speaker.startMuted
+            pool.baseRate = baseRate
+            pacer.rateFactor = baseRate
             rebuild(); startedAt = Date(); pool.onAdvance = { advance() }
+            if showPacer {
+                _ = HapticCoachEngine.shared.ensureRunning()
+                pacer.start()
+            }
+            if twistRule == .blindMinute { startBlindMinute() }
         }
         .onChange(of: speaker.headphones) { _, h in if speaker.enabled { pool.muted = !h } }
-        .onDisappear { pool.tearDown(); pacer.pause(); TrainingCue.stop() }
+        .onDisappear {
+            blindTask?.cancel()
+            pool.tearDown()
+            pacer.pause()
+            TrainingCue.stop()
+        }
         .onChange(of: filter) { _, _ in rebuild() }
-        .onChange(of: position) { _, p in if let p { pool.focus(p); markPlayed(p) } }
+        .onChange(of: orderMode) { _, _ in rebuild() }
+        .onChange(of: position) { _, p in
+            if let p {
+                pool.focus(p)
+                markPlayed(p)
+                if showPacer && pacer.running { _ = HapticCoachEngine.shared.ensureRunning() }
+            }
+        }
         .onChange(of: pacer.inBreak) { _, b in
             // 임계점 브레이크 정지 구간: 영상도 같이 멈추고 가림
             if b { pool.pause() } else if coolLeft == nil { pool.resume() }
         }
-        .onChange(of: phase) { _, p in if p != .active { pool.pause(); pacer.pause() } }
+        .onChange(of: phase) { _, p in
+            if p != .active {
+                pool.pause()
+                pacer.pause()
+            } else {
+                HapticCoachEngine.shared.handleForegroundRecovery()
+            }
+        }
         .fullScreenCover(item: $fullVideo) { m in ABLoopPlayerView(mode: .single(m), context: ctx) }
     }
 
@@ -255,7 +439,7 @@ struct HighlightShortsFeedView: View {
                         }
                     }
                     .containerRelativeFrame([.horizontal, .vertical])
-                    .blur(radius: pacer.inBreak || coolLeft != nil ? 30 : 0)
+                    .blur(radius: pacer.inBreak || coolLeft != nil || blindRemainingSec > 0 ? 30 : 0)
                     .id(i)
                 }
             }
@@ -277,7 +461,11 @@ struct HighlightShortsFeedView: View {
                     .accessibilityLabel("닫기")
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        chip("전체", .all)
+                        chip("전체 클립 릴", .all)
+                        chip("히트맵 피크", .heatmapPeaks)
+                        if let cid = currentMediaID {
+                            chip("현재 영상 클립", .currentMedia(cid))
+                        }
                         chip("별점 4+", .topRated)
                         chip("최근 추가", .recent)
                         ForEach(tags, id: \.self) { chip($0, .tag($0)) }
@@ -285,12 +473,19 @@ struct HighlightShortsFeedView: View {
                 }
             }
             .padding(.horizontal, 12)
+            if twistRule == .nonDominantHand {
+                HStack {
+                    StatusPill(text: "변주: 비주손 사용", color: AppTheme.neonAmber, icon: "hand.raised")
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+            }
             if let g = goal {
                 let mins = Int(Date().timeIntervalSince(startedAt) / 60)
                 HStack {
-                    Text("목표 \(g.minutes)분 · 스톱 \(g.stops)회").font(.caption.weight(.semibold))
+                    Text(verbatim: "목표 \(g.minutes)분 · 스톱 \(g.stops)회").font(.caption.weight(.semibold))
                     Spacer()
-                    Text("\(mins)분 · 스톱 \(stops)회").font(.caption.monospacedDigit())
+                    Text(verbatim: "\(mins)분 · 스톱 \(stops)회").font(.caption.monospacedDigit())
                     if mins >= g.minutes && stops >= g.stops {
                         Button("완료") { onComplete?(true); dismiss() }.buttonStyle(.glassProminent).controlSize(.small)
                     }
@@ -301,16 +496,36 @@ struct HighlightShortsFeedView: View {
             }
             Spacer()
             HStack(alignment: .bottom) {
-                if feed.indices.contains(pool.current) {
-                    let c = feed[pool.current]
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(c.title).font(.headline).lineLimit(2)
-                        Text(c.isAuto ? "많이 본 구간" : "저장한 구간").font(.caption).opacity(0.7)
-                        if showPacer { PacerMiniControls(engine: pacer).padding(.top, 6) }
+                VStack(alignment: .leading, spacing: 6) {
+                    if feed.indices.contains(pool.current) {
+                        let c = feed[pool.current]
+                        Text(verbatim: c.title).font(.headline).lineLimit(2)
+                        Text(verbatim: c.isAuto ? "많이 본 구간" : "저장한 구간").font(.caption).opacity(0.7)
                     }
-                    .foregroundStyle(.white)
-                    .shadow(radius: 4)
+                    if showPacer {
+                        PacerMiniControls(engine: pacer) { showPacerSettings = true }
+                    }
+                    HStack(spacing: 8) {
+                        Button { pool.togglePause() } label: {
+                            Image(systemName: pool.paused ? "play.fill" : "pause.fill")
+                                .font(.system(size: 13, weight: .bold))
+                                .frame(width: 34, height: 34)
+                        }
+                        .glassEffect(.regular.interactive(), in: .circle)
+                        .accessibilityLabel(pool.paused ? "재생" : "일시정지")
+
+                        Button {
+                            orderMode = orderMode == .weightedShuffle ? .sequential : .weightedShuffle
+                        } label: {
+                            Label(orderMode.rawValue, systemImage: orderMode == .weightedShuffle ? "shuffle" : "list.number")
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 10).frame(height: 34)
+                        }
+                        .glassEffect(.regular.interactive(), in: .capsule)
+                    }
                 }
+                .foregroundStyle(.white)
+                .shadow(radius: 4)
                 Spacer()
                 actionBar
             }
@@ -331,7 +546,12 @@ struct HighlightShortsFeedView: View {
                 }
                 Button {
                     showPacer.toggle()
-                    if showPacer { pacer.start() } else { pacer.pause() }
+                    if showPacer {
+                        _ = HapticCoachEngine.shared.ensureRunning()
+                        pacer.start()
+                    } else {
+                        pacer.pause()
+                    }
                 } label: { side("metronome", showPacer ? "HUD 끔" : "페이스") }
                 Button { edgingStop() } label: { side("hand.raised.fill", "스톱", tint: .red) }
                 Button { openFull() } label: { side("rectangle.expand.vertical", "원본") }
@@ -343,7 +563,7 @@ struct HighlightShortsFeedView: View {
     private func side(_ icon: String, _ label: String, tint: Color? = nil) -> some View {
         VStack(spacing: 2) {
             Image(systemName: icon).font(.system(size: 18, weight: .semibold))
-            Text(label).font(.system(size: 10, weight: .medium))
+            Text(verbatim: label).font(.system(size: 10, weight: .medium))
         }
         .foregroundStyle(.white)
         .frame(width: 54, height: 54)
@@ -352,39 +572,21 @@ struct HighlightShortsFeedView: View {
 
     private func chip(_ title: String, _ f: Filter) -> some View {
         Button { filter = f } label: {
-            Text(title).font(.caption.weight(filter == f ? .bold : .regular))
+            Text(verbatim: title).font(.caption.weight(filter == f ? .bold : .regular))
                 .padding(.horizontal, 12).frame(height: 32)
         }
         .glassEffect(filter == f ? Glass.regular.tint(.white.opacity(0.3)).interactive() : Glass.regular.interactive(), in: .capsule)
         .foregroundStyle(.white)
     }
 
-    private func cooldown(_ left: Int) -> some View {
-        VStack(spacing: 18) {
-            Circle().fill(Color.blue.opacity(0.3)).frame(width: 180, height: 180)
-                .scaleEffect(breathIn ? 1 : 0.6)
-                .animation(.easeInOut(duration: 4), value: breathIn)
-                .overlay { Text(breathIn ? "들숨 · 골반 힘 빼기" : "날숨").font(.headline) }
-            Text("\(left)초").font(.system(size: 40, weight: .bold, design: .rounded)).monospacedDigit()
-            Button("지금 재개") { coolLeft = nil; pool.resume() }.buttonStyle(.glass).controlSize(.large)
-        }
-        .foregroundStyle(.white)
-    }
-
     private var currentRating: Int { feed.indices.contains(pool.current) ? feed[pool.current].rating : 0 }
 
     private func rebuild() {
-        var all = HighlightSource.build(items: media, clips: clips, heatmaps: heatmaps)
-        let byID = Dictionary(media.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        switch filter {
-        case .all: break
-        case .tag(let t): all = all.filter { byID[$0.mediaID]?.tags.contains(t) ?? false }
-        case .topRated: all = all.filter { $0.rating >= 4 }
-        case .recent:
-            let weekAgo = Date().addingTimeInterval(-7 * 86_400)
-            all = all.filter { (byID[$0.mediaID]?.createdAt ?? .distantPast) > weekAgo }
-        }
-        feed = HighlightSource.weightedOrder(all)
+        let all = HighlightSource.build(items: media, clips: clips, heatmaps: heatmaps)
+        let meta = Dictionary(media.map {
+            ($0.id, HighlightFeedBuilder.MediaMeta(tags: $0.tags, createdAt: $0.createdAt, lastPlayedAt: $0.lastPlayedAt))
+        }, uniquingKeysWith: { a, _ in a })
+        feed = HighlightFeedBuilder.build(clips: all, mediaByID: meta, filter: filter, order: orderMode)
         pool.setItems(feed)
         position = feed.isEmpty ? nil : 0
     }
@@ -424,14 +626,29 @@ struct HighlightShortsFeedView: View {
         fullVideo = media.first { $0.id == feed[pool.current].mediaID }
     }
 
+    private func startBlindMinute() {
+        blindTask?.cancel()
+        blindRemainingSec = 60
+        blindTask = Task { @MainActor in
+            while blindRemainingSec > 0, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                blindRemainingSec -= 1
+            }
+        }
+    }
+
     /// 엣징 스톱: 영상 멈춤 + 가림 + 역케겔 호흡 후 자동 재개
     private func edgingStop() {
         guard coolLeft == nil else { coolLeft = nil; pool.resume(); return }
         stops += 1
         pool.pause()
-        let total = (try? ctx.fetch(FetchDescriptor<TrainerSettings>()))?.first?.cooldownSec ?? 25
+        let baseTotal = (try? ctx.fetch(FetchDescriptor<TrainerSettings>()))?.first?.cooldownSec ?? 25
+        let total = twistRule == .reverseKegel30s ? max(30, baseTotal) : baseTotal
+        coolTotal = total
         coolLeft = total
         breathIn = true
+        _ = HapticCoachEngine.shared.ensureRunning()
         TrainingCue.breath(4, inhale: true)
         Task { @MainActor in
             var left = total

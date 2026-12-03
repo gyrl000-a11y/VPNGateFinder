@@ -19,11 +19,23 @@ struct TrainerDashboardView: View {
     private var todayKegel: Int {
         kegelLogs.filter { $0.completed && Calendar.current.isDateInToday($0.date) }.count
     }
+    private var nonReleaseEdgeLogs: [EdgingSessionLog] {
+        edgeLogs.filter { !$0.finishedWithRelease }
+    }
+    private var todayNonReleaseCount: Int {
+        nonReleaseEdgeLogs.filter { Calendar.current.isDateInToday($0.date) }.count
+    }
 
     var body: some View {
         let week = settings?.week ?? 1
         let plan = PFMTProgram.plan(week: week)
         let l = PFMTProgram.level(week: week)
+        let edgeAdvisories = EdgingAdvisor.advisories(todayNonReleaseCount: todayNonReleaseCount, elapsedSec: 0, startDate: Date())
+        let trendPoints = nonReleaseEdgeLogs.prefix(8).map {
+            EdgingAdvisor.TrendPoint(id: $0.id, date: $0.date, durationSec: $0.totalDurationSec,
+                                     stops: $0.stopCycleCount, firstThresholdSec: $0.firstThresholdSec)
+        }
+        let trendSummary = EdgingAdvisor.summarizeTrend(trendPoints)
         OLEDScroll {
             TrainerGuideCard()
 
@@ -56,6 +68,46 @@ struct TrainerDashboardView: View {
                     .foregroundStyle(AppTheme.neonViolet)
                 MicroCaption(stageText(settings?.edgingStage ?? 1))
                 MicroCaption("흥분 7–8/10에서 멈추고 괄약근을 풀며 숨 쉬기를 5번 반복한 뒤 6번째에 마무리해요. 10–15분을 3번 연속 채우면 다음 단계로 올라가요.")
+                ForEach(edgeAdvisories) { adv in
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: adv.kind == .congestion ? "exclamationmark.triangle.fill" : "moon.stars.fill")
+                            .foregroundStyle(AppTheme.neonAmber)
+                            .font(.system(size: 13))
+                            .padding(.top, 2)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: adv.title).font(.system(size: 13, weight: .bold)).foregroundStyle(AppTheme.neonAmber)
+                            MicroCaption(adv.message)
+                        }
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(AppTheme.neonAmber.opacity(0.12), in: .rect(cornerRadius: 12))
+                }
+            }
+
+            if !trendPoints.isEmpty {
+                BentoCard(accent: AppTheme.neonCyan) {
+                    SectionHeaderRow("비사정 엣징 추이") {
+                        StatusPill(text: "최근 \(trendSummary.count)회", color: AppTheme.neonCyan)
+                    }
+                    HStack(spacing: 8) {
+                        trendMetric("평균 버틴 시간", formatMinutesSec(trendSummary.avgDurationSec), AppTheme.neonCyan)
+                        trendMetric("평균 스톱", String(format: "%.1f회", trendSummary.avgStops), AppTheme.neonViolet)
+                        trendMetric("첫 임계점", trendSummary.avgFirstThresholdSec.map(formatMinutesSec) ?? "–", AppTheme.neonAmber)
+                    }
+                    Hairline()
+                    ForEach(trendPoints.prefix(5)) { p in
+                        HStack {
+                            Text(verbatim: p.date.formatted(.dateTime.month().day().locale(Locale(identifier: "ko_KR"))))
+                                .font(AppTheme.caption).foregroundStyle(AppTheme.textSecondary)
+                            Spacer()
+                            Text(verbatim: "버팀 \(formatMinutesSec(p.durationSec)) · 스톱 \(p.stops)회"
+                                 + (p.firstThresholdSec.map { " · 첫 임계 \(formatMinutesSec($0))" } ?? ""))
+                                .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                                .foregroundStyle(AppTheme.textPrimary)
+                        }
+                    }
+                }
             }
 
             if !kegelLogs.isEmpty || !edgeLogs.isEmpty {
@@ -99,6 +151,22 @@ struct TrainerDashboardView: View {
         }
     }
 
+    private func trendMetric(_ title: String, _ value: String, _ color: Color) -> some View {
+        VStack(spacing: 4) {
+            Text(verbatim: value).font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.75)
+            Text(verbatim: title).font(.system(size: 11)).foregroundStyle(AppTheme.textSecondary).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .background(AppTheme.bgElevated2, in: .rect(cornerRadius: 10))
+    }
+
+    private func formatMinutesSec(_ sec: Double) -> String {
+        let t = max(0, Int(sec.rounded()))
+        return String(format: "%d:%02d", t / 60, t % 60)
+    }
+
     private func stageText(_ s: Int) -> String {
         switch s {
         case 1: return "영상 없이 몸의 감각과 괄약근 이완 유지에 집중"
@@ -118,6 +186,7 @@ struct TrainerDashboardView: View {
         let e = edgeLogs.prefix(5).map { l in
             LogRow(id: l.id.uuidString, text: "엣징 \(l.stage)단계 · \(Int(l.totalDurationSec / 60))분 · 스톱 \(l.stopCycleCount)회",
                    sub: "\(l.date.formatted(f)) · " + (l.finishedWithRelease ? "마무리" : "비사정 종료")
+                       + (l.firstThresholdSec.map { " · 첫 임계 \(formatMinutesSec($0))" } ?? "")
                        + (l.relaxationScore > 0 ? " · 이완 \(l.relaxationScore)/5" : ""))
         }
         return Array(k + e)
@@ -136,6 +205,7 @@ final class KegelRunner: ObservableObject {
     private(set) var running = false
     private(set) var finished = false
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var recoveryHookID: UUID?
 
     init(week: Int) {
         self.week = week
@@ -153,6 +223,14 @@ final class KegelRunner: ObservableObject {
     func start() {
         guard !running, !finished else { return }
         running = true
+        _ = HapticCoachEngine.shared.ensureRunning()
+        if recoveryHookID == nil {
+            recoveryHookID = HapticCoachEngine.shared.registerRecoveryHook { [weak self] in
+                guard let self, self.running, let st = self.current else { return }
+                _ = HapticCoachEngine.shared.ensureRunning()
+                if self.left > 0.5 { TrainingCue.step(st) }
+            }
+        }
         UIApplication.shared.isIdleTimerDisabled = true
         task = Task { [weak self] in
             while let self, self.running, let st = self.current {
@@ -172,6 +250,8 @@ final class KegelRunner: ObservableObject {
     func pause() {
         running = false
         task?.cancel()
+        HapticCoachEngine.shared.unregisterRecoveryHook(recoveryHookID)
+        recoveryHookID = nil
         TrainingCue.stop()
     }
 
@@ -186,6 +266,8 @@ final class KegelRunner: ObservableObject {
         running = false
         finished = true
         task?.cancel()
+        HapticCoachEngine.shared.unregisterRecoveryHook(recoveryHookID)
+        recoveryHookID = nil
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
@@ -294,12 +376,17 @@ struct KegelSessionView: View {
 final class EdgingRunner: ObservableObject {
     let stage: Int
     let cooldown: Int
+    let startedAt = Date()
     private(set) var elapsed = 0
     private(set) var stops = 0
+    private(set) var firstThresholdSec: Int? = nil
     private(set) var coolLeft: Int?
+    private(set) var postCoolLeft: Int? = nil
     private(set) var breathIn = true
     private(set) var started = false
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var postTask: Task<Void, Never>?
+    @ObservationIgnored private var recoveryHookID: UUID?
 
     init(stage: Int, cooldown: Int) {
         self.stage = stage
@@ -311,6 +398,16 @@ final class EdgingRunner: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
+        _ = HapticCoachEngine.shared.ensureRunning()
+        if recoveryHookID == nil {
+            recoveryHookID = HapticCoachEngine.shared.registerRecoveryHook { [weak self] in
+                guard let self else { return }
+                _ = HapticCoachEngine.shared.ensureRunning()
+                if self.coolLeft != nil || self.postCoolLeft != nil {
+                    TrainingCue.breath(4, inhale: self.breathIn)
+                }
+            }
+        }
         UIApplication.shared.isIdleTimerDisabled = true
         task = Task { [weak self] in
             while let self, !Task.isCancelled {
@@ -330,8 +427,9 @@ final class EdgingRunner: ObservableObject {
 
     /// 임계점 직전: 멈추고 역케겔 호흡 쿨다운
     func stop() {
-        guard started, coolLeft == nil else { return }
+        guard started, coolLeft == nil, postCoolLeft == nil else { return }
         stops += 1
+        if firstThresholdSec == nil { firstThresholdSec = elapsed }
         coolLeft = cooldown
         breathIn = true
         TrainingCue.breath(4, inhale: true)
@@ -339,8 +437,44 @@ final class EdgingRunner: ObservableObject {
 
     func resumeNow() { coolLeft = nil }
 
+    /// 비사정 종료 후 2분(120초) 역케겔·복식호흡 쿨다운 시작 (원탭 스킵 가능)
+    func startPostCooldown(seconds: Int = 120, onFinished: @escaping () -> Void) {
+        task?.cancel()
+        coolLeft = nil
+        postTask?.cancel()
+        postCoolLeft = seconds
+        breathIn = true
+        _ = HapticCoachEngine.shared.ensureRunning()
+        TrainingCue.breath(4, inhale: true)
+        postTask = Task { [weak self] in
+            var left = seconds
+            while left > 0, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, !Task.isCancelled else { return }
+                left -= 1
+                self.postCoolLeft = left
+                if (seconds - left) % 4 == 0 && left > 0 {
+                    self.breathIn.toggle()
+                    TrainingCue.breath(4, inhale: self.breathIn)
+                }
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.postCoolLeft = nil
+            onFinished()
+        }
+    }
+
+    func skipPostCooldown() {
+        postTask?.cancel()
+        postTask = nil
+        postCoolLeft = nil
+    }
+
     func end() {
         task?.cancel()
+        postTask?.cancel()
+        HapticCoachEngine.shared.unregisterRecoveryHook(recoveryHookID)
+        recoveryHookID = nil
         TrainingCue.stop()
         UIApplication.shared.isIdleTimerDisabled = false
     }
@@ -359,10 +493,16 @@ struct EdgingPacerView: View {
 
     init(stage: Int, cooldown: Int) { _r = StateObject(wrappedValue: EdgingRunner(stage: stage, cooldown: cooldown)) }
 
+    private var todayNonReleaseCount: Int {
+        logs.filter { !$0.finishedWithRelease && Calendar.current.isDateInToday($0.date) }.count
+    }
+
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            if let c = r.coolLeft {
+            if let postLeft = r.postCoolLeft {
+                postCooldownView(postLeft)
+            } else if let c = r.coolLeft {
                 cooldownView(c)
             } else {
                 runView
@@ -370,13 +510,18 @@ struct EdgingPacerView: View {
             if phase != .active { PrivacyCover() }
         }
         .preferredColorScheme(.dark)
-        .animation(.easeInOut(duration: 0.3), value: r.coolLeft == nil)
+        .animation(.easeInOut(duration: 0.3), value: r.coolLeft == nil && r.postCoolLeft == nil)
         .sheet(isPresented: $finishing) { finishSheet }
         .onDisappear { r.end() }
     }
 
     private var runView: some View {
-        VStack(spacing: 22) {
+        let advisories = EdgingAdvisor.advisories(
+            todayNonReleaseCount: todayNonReleaseCount,
+            elapsedSec: Double(r.elapsed),
+            startDate: r.startedAt
+        )
+        return VStack(spacing: 16) {
             HStack {
                 Button { finishing = true } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
                     .glassEffect(.regular.interactive(), in: .circle)
@@ -384,10 +529,25 @@ struct EdgingPacerView: View {
                 Spacer()
                 Text("\(r.stage)단계 · 스톱 \(r.stops)/5").font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.7))
             }
+            ForEach(advisories) { adv in
+                HStack(spacing: 8) {
+                    Image(systemName: adv.kind == .congestion ? "exclamationmark.triangle.fill" : "moon.stars.fill")
+                        .foregroundStyle(AppTheme.neonAmber)
+                        .font(.system(size: 13))
+                    Text(verbatim: "\(adv.title) — \(adv.message)")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.9))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .glassEffect(.regular.tint(AppTheme.neonAmber.opacity(0.22)), in: .rect(cornerRadius: 14))
+            }
             Spacer()
             Text(time(r.elapsed)).font(.system(size: 64, weight: .semibold, design: .rounded)).monospacedDigit()
                 .foregroundStyle(.white)
-            Text(r.started ? (r.readyToFinish ? "5회 통과 · 6번째에 마무리하거나 비사정으로 끝내요" : "흥분 7~8/10에서 화면 아무 곳이나 누르세요")
+            Text(r.started ? (r.readyToFinish ? "5회 통과 · 6번째에 마무리하거나 비사정으로 끝내요" : "흥분 7–8/10에서 화면 아무 곳이나 누르세요")
                  : "시작하면 30초마다 ‘괄약근 힘 빼기’ 신호가 와요")
                 .font(.subheadline).foregroundStyle(.white.opacity(0.65)).multilineTextAlignment(.center)
             Spacer()
@@ -414,6 +574,7 @@ struct EdgingPacerView: View {
 
     private func cooldownView(_ left: Int) -> some View {
         VStack(spacing: 22) {
+            CooldownGuideCapsule(remaining: left, total: r.cooldown, breathIn: r.breathIn, onResume: { r.resumeNow() })
             Spacer()
             Circle()
                 .fill(Color.blue.opacity(0.28))
@@ -430,6 +591,38 @@ struct EdgingPacerView: View {
         .padding(24)
     }
 
+    private func postCooldownView(_ left: Int) -> some View {
+        VStack(spacing: 22) {
+            CooldownGuideCapsule(remaining: left, total: 120, breathIn: r.breathIn)
+            Spacer()
+            Circle()
+                .fill(AppTheme.neonCyan.opacity(0.22))
+                .frame(width: 200, height: 200)
+                .scaleEffect(r.breathIn ? 1.0 : 0.62)
+                .animation(.easeInOut(duration: 4), value: r.breathIn)
+                .overlay {
+                    VStack(spacing: 6) {
+                        Text(verbatim: r.breathIn ? "코로 들숨" : "입으로 날숨").font(.headline)
+                        Text(verbatim: "역케겔 · 힘 풀기").font(.caption).foregroundStyle(AppTheme.neonCyan)
+                    }
+                    .foregroundStyle(.white)
+                }
+            Text(time(left)).font(.system(size: 48, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(.white)
+            Text(verbatim: "비사정 종료 후 2분 복식호흡·역케겔로 골반 긴장과 울혈을 풀어요.")
+                .font(.subheadline).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center)
+            Spacer()
+            Button("바로 건너뛰기") {
+                r.skipPostCooldown()
+                r.end()
+                dismiss()
+            }
+            .buttonStyle(.glassProminent)
+            .tint(AppTheme.neonCyan)
+            .controlSize(.large)
+        }
+        .padding(24)
+    }
+
     private var finishSheet: some View {
         NavigationStack {
             OLEDScroll {
@@ -437,6 +630,10 @@ struct EdgingPacerView: View {
                     ValueRow(title: "시간", value: time(r.elapsed))
                     Hairline()
                     ValueRow(title: "스톱-이완", value: "\(r.stops)회", caption: "임계점에서 멈추고 힘을 푼 횟수예요. 5번이 목표예요.")
+                    if let first = r.firstThresholdSec {
+                        Hairline()
+                        ValueRow(title: "첫 임계점 도달", value: time(first))
+                    }
                 }
                 BentoCard {
                     Text(verbatim: "끝낸 방식").font(AppTheme.label).foregroundStyle(AppTheme.textPrimary)
@@ -451,7 +648,22 @@ struct EdgingPacerView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("계속하기") { finishing = false } }
-                ToolbarItem(placement: .confirmationAction) { Button("저장") { save(); r.end(); dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("저장") {
+                        save()
+                        finishing = false
+                        let wantCooldown = !released && (settingsRows.first?.postEdgingCooldownEnabled ?? true)
+                        if wantCooldown {
+                            r.startPostCooldown(seconds: 120) {
+                                r.end()
+                                dismiss()
+                            }
+                        } else {
+                            r.end()
+                            dismiss()
+                        }
+                    }
+                }
                 ToolbarItem(placement: .bottomBar) {
                     Button("기록 없이 나가기", role: .destructive) { r.end(); dismiss() }
                 }
@@ -466,6 +678,7 @@ struct EdgingPacerView: View {
         log.stopCycleCount = r.stops
         log.finishedWithRelease = released
         log.relaxationScore = score
+        log.firstThresholdSec = r.firstThresholdSec.map(Double.init)
         ctx.insert(log)
         // 3번 연속 10분 이상 + 스톱 5회 이상이면 다음 단계
         let recent = [EdgingSessionSummary(stage: r.stage, durationSec: Double(r.elapsed), stops: r.stops)]
@@ -506,6 +719,10 @@ private struct TrainerSettingsSheet: View {
                     SectionHeaderRow("엣징", term: "엣징")
                     StepperRow(title: "쿨다운", caption: "멈춘 뒤 다시 시작하기까지 쉬는 시간이에요.",
                                value: $settings.cooldownSec, range: 10...60, step: 5, unit: "초")
+                    Hairline()
+                    ToggleRow(title: "종료 시 2분 역케겔 쿨다운",
+                              caption: "비사정 종료 후 2분 복식호흡·역케겔 가이드를 띄워요. 종료 화면에서 바로 건너뛸 수 있어요.",
+                              isOn: $settings.postEdgingCooldownEnabled, tint: AppTheme.neonCyan)
                     Hairline()
                     Text(verbatim: "엣징 단계").font(AppTheme.label).foregroundStyle(AppTheme.textPrimary)
                     ChipPicker(options: [1, 2, 3], selection: $settings.edgingStage, title: { "\($0)단계" }, color: AppTheme.neonViolet)

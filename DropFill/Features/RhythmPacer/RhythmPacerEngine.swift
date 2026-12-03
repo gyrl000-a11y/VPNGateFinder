@@ -24,6 +24,7 @@ final class RhythmPacerEngine: ObservableObject {
     private(set) var bpm = 0.0
     private(set) var beat = 0
     private(set) var inBreak = false
+    private(set) var breakRemainingSec = 0
     private(set) var breathIn = true
     private(set) var finished = false
 
@@ -58,6 +59,7 @@ final class RhythmPacerEngine: ObservableObject {
     @ObservationIgnored private var curve: RhythmCurve
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var sinceBeat = 0.0
+    @ObservationIgnored private var recoveryHookID: UUID?
 
     init(preset: RhythmPreset = .gradualBuild, durationMin: Int = 8) {
         self.preset = preset
@@ -91,6 +93,16 @@ final class RhythmPacerEngine: ObservableObject {
         guard !running else { return }
         if finished { elapsed = 0; clock = 0; finished = false; beat = 0 }
         running = true
+        if haptic { _ = HapticCoachEngine.shared.ensureRunning() }
+        if recoveryHookID == nil {
+            recoveryHookID = HapticCoachEngine.shared.registerRecoveryHook { [weak self] in
+                guard let self, self.running else { return }
+                if self.haptic { _ = HapticCoachEngine.shared.ensureRunning() }
+                if self.inBreak && (self.haptic || self.audio) {
+                    TrainingCue.breath(4, inhale: self.breathIn)
+                }
+            }
+        }
         UIApplication.shared.isIdleTimerDisabled = true
         let clock = ContinuousClock()
         task = Task { [weak self] in
@@ -122,8 +134,14 @@ final class RhythmPacerEngine: ObservableObject {
                 if self.clock >= Double(self.durationMin) * 60 { self.finish(); break }
 
                 let br = self.curve.isBreak(at: self.clock)
-                if br != self.inBreak { self.inBreak = br; self.sinceBeat = 0 }
+                if br != self.inBreak {
+                    self.inBreak = br
+                    self.sinceBeat = 0
+                    if !br && self.breakRemainingSec != 0 { self.breakRemainingSec = 0 }
+                }
                 if br {
+                    let rem = max(1, 20 - Int(self.clock.truncatingRemainder(dividingBy: 80) - 60))
+                    if rem != self.breakRemainingSec { self.breakRemainingSec = rem }
                     // 정지 구간: 4초 들숨 / 4초 날숨 호흡 웨이브
                     let phase = Int(self.clock.truncatingRemainder(dividingBy: 80) - 60) / 4
                     if phase != lastBreathPhase {
@@ -163,6 +181,8 @@ final class RhythmPacerEngine: ObservableObject {
     func pause() {
         running = false
         task?.cancel()
+        HapticCoachEngine.shared.unregisterRecoveryHook(recoveryHookID)
+        recoveryHookID = nil
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
@@ -172,7 +192,10 @@ final class RhythmPacerEngine: ObservableObject {
         running = false
         finished = true
         inBreak = false
+        breakRemainingSec = 0
         task?.cancel()
+        HapticCoachEngine.shared.unregisterRecoveryHook(recoveryHookID)
+        recoveryHookID = nil
         TrainingCue.stop()
         UIApplication.shared.isIdleTimerDisabled = false
     }
@@ -282,6 +305,7 @@ struct RhythmPacerStandaloneView: View {
     @Environment(\.scenePhase) private var phase
     @Query private var custom: [RhythmPresetConfig]
     @State private var ring = 1.0
+    @State private var pausedByScene = false
     /// 챌린지에서 시작했으면 목표 달성 시 기록
     var onComplete: ((Bool) -> Void)?
 
@@ -318,6 +342,10 @@ struct RhythmPacerStandaloneView: View {
                     .glassEffect(.regular.interactive(), in: .capsule)
                 }
                 .foregroundStyle(.white)
+                if engine.inBreak {
+                    CooldownGuideCapsule(remaining: engine.breakRemainingSec, total: 20, breathIn: engine.breathIn)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
                 Spacer()
                 ZStack {
                     Circle().stroke(pulseColor(engine.bpm).opacity(0.35), lineWidth: 2).frame(width: 220, height: 220)
@@ -371,7 +399,16 @@ struct RhythmPacerStandaloneView: View {
             withAnimation(.easeOut(duration: 0.35)) { ring = 0.92 }
         }
         .onChange(of: engine.finished) { _, f in if f { onComplete?(true) } }
-        .onChange(of: phase) { _, p in if p != .active { engine.pause() } }
+        .onChange(of: phase) { _, p in
+            if p != .active {
+                if engine.running { pausedByScene = true }
+                engine.pause()
+            } else if pausedByScene {
+                pausedByScene = false
+                HapticCoachEngine.shared.handleForegroundRecovery()
+                engine.start()
+            }
+        }
         .onDisappear { engine.pause(); TrainingCue.stop() }
     }
 

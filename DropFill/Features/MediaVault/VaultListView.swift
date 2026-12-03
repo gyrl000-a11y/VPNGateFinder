@@ -28,6 +28,7 @@ struct VaultListView: View {
     @State private var newName = ""
     @State private var deleting: VaultMediaItem?
     @State private var showFeed = false
+    @State private var feedInitialFilter: HighlightFeedBuilder.FeedFilter = .all
 
     struct PlayerTarget: Identifiable {
         let id = UUID()
@@ -69,7 +70,7 @@ struct VaultListView: View {
                                            description: Text("사이트 브라우저에서 영상을 찾으면 ‘로컬 저장’ 버튼이 떠요. 오른쪽 위 + 로 파일 앱의 영상도 가져올 수 있어요."))
                         .padding(.top, 40)
                 } else {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 16) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 12) {
                         ForEach(shown) { item in
                             MediaCard(item: item, blurred: blur && !revealed.contains(item.id),
                                       clipCount: counts[item.id] ?? 0)
@@ -109,7 +110,7 @@ struct VaultListView: View {
         .fullScreenCover(item: $playing) { t in
             ABLoopPlayerView(mode: t.mode, context: ctx)
         }
-        .fullScreenCover(isPresented: $showFeed) { HighlightShortsFeedView() }
+        .fullScreenCover(isPresented: $showFeed) { HighlightShortsFeedView(filter: feedInitialFilter) }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.movie, .video, .mpeg4Movie],
                       allowsMultipleSelection: true) { r in importFiles(r) }
         .sheet(item: $tagEditing) { i in TagEditSheet(item: i, known: allTags) }
@@ -127,11 +128,17 @@ struct VaultListView: View {
         .onDisappear { revealed = [] }
     }
 
-    /// 아이콘만 있던 위쪽 버튼 대신, 이름과 설명이 있는 재생 방식 카드
+    /// 세로 피드 + 하이라이트 릴을 하나의 통합 피드로 열기
     private var playModes: some View {
         HStack(spacing: 10) {
-            modeButton("rectangle.stack", "세로 피드", "자주 본 구간을 위아래로 넘겨 봐요") { showFeed = true }
-            modeButton("sparkles.tv", "하이라이트 릴", "저장·인기 구간만 이어서 재생") { playReel() }
+            modeButton("rectangle.stack.fill", "통합 하이라이트 피드", "전체 클립·히트맵 피크를 순서/셔플로 넘겨 봐요") {
+                feedInitialFilter = .all
+                showFeed = true
+            }
+            modeButton("flame.fill", "히트맵 피크 릴", "자주 본 구간만 모아서 바로 재생해요") {
+                feedInitialFilter = .heatmapPeaks
+                showFeed = true
+            }
         }
         .disabled(!hasHighlights)
         .overlay(alignment: .bottom) {
@@ -299,40 +306,60 @@ private struct MediaCard: View {
     @State private var thumb: UIImage?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ZStack {
-                Color.secondary.opacity(0.15)
-                if let img = thumb {
-                    Image(uiImage: img).resizable().scaledToFill()
-                        .blur(radius: blurred ? 18 : 0)
-                } else {
-                    Image(systemName: "film").font(.title).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 5) {
+            Color.secondary.opacity(0.15)
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    ZStack {
+                        if let img = thumb {
+                            Image(uiImage: img)
+                                .resizable()
+                                .scaledToFill()
+                                .blur(radius: blurred ? 16 : 0)
+                        } else {
+                            Image(systemName: "film").font(.title3).foregroundStyle(.secondary)
+                        }
+                        if blurred {
+                            Image(systemName: "eye.slash").font(.callout).foregroundStyle(.white.opacity(0.9))
+                        }
+                    }
                 }
-                if blurred {
-                    Image(systemName: "eye.slash").font(.title3).foregroundStyle(.white.opacity(0.9))
+                .clipped()
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(alignment: .topLeading) {
+                    if clipCount > 0 {
+                        Label("\(clipCount)", systemImage: "scissors")
+                            .font(.system(size: 9, weight: .bold).monospacedDigit())
+                            .padding(.horizontal, 5).padding(.vertical, 2)
+                            .background(.black.opacity(0.6), in: Capsule())
+                            .foregroundStyle(.white)
+                            .padding(4)
+                    }
                 }
-            }
-            .aspectRatio(16 / 10, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(alignment: .bottomTrailing) {
-                if item.durationSec > 0 {
-                    Text(duration).font(.caption2.monospacedDigit().weight(.semibold))
-                        .padding(.horizontal, 6).padding(.vertical, 3)
-                        .background(.black.opacity(0.55), in: Capsule())
-                        .foregroundStyle(.white)
-                        .padding(6)
+                .overlay(alignment: .bottomTrailing) {
+                    if item.durationSec > 0 {
+                        Text(verbatim: duration)
+                            .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                            .padding(.horizontal, 5).padding(.vertical, 2)
+                            .background(.black.opacity(0.6), in: Capsule())
+                            .foregroundStyle(.white)
+                            .padding(4)
+                    }
                 }
-            }
-            Text(item.title).font(.subheadline.weight(.medium)).lineLimit(1)
-            HStack(spacing: 6) {
-                if item.rating > 0 {
-                    Text(String(repeating: "★", count: item.rating)).font(.caption2).foregroundStyle(.yellow)
-                }
-                if clipCount > 0 {
-                    Label("\(clipCount)", systemImage: "scissors").font(.caption2).foregroundStyle(.secondary)
-                }
-                if !item.tags.isEmpty {
-                    Text(item.tags.joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            Text(verbatim: item.title).font(.caption.weight(.medium)).foregroundStyle(AppTheme.textPrimary).lineLimit(1)
+            if item.rating > 0 || !item.tags.isEmpty {
+                HStack(spacing: 4) {
+                    if item.rating > 0 {
+                        Text(verbatim: String(repeating: "★", count: item.rating))
+                            .font(.system(size: 9))
+                            .foregroundStyle(.yellow)
+                    }
+                    if !item.tags.isEmpty {
+                        Text(verbatim: item.tags.joined(separator: "·"))
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
             }
         }

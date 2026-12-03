@@ -117,9 +117,50 @@ struct BackupPayload: Codable {
         var rating: Int; var tags: [String]; var played: Date?; var count: Int }
     struct Heat: Codable { var media: UUID; var buckets: [Int]; var updated: Date }
     struct Kegel: Codable { var id: UUID; var date: Date; var week: Int; var slow: Int; var fast: Int; var reverse: Int; var done: Bool }
-    struct Edge: Codable { var id: UUID; var date: Date; var stage: Int; var sec: Double; var stops: Int; var release: Bool; var relax: Int }
-    struct TrainerSet: Codable { var week: Int; var start: Date; var cooldown: Int; var scale: Double; var hours: [Int]
-        var audio: String; var volume: Float; var stage: Int }
+    struct Edge: Codable {
+        var id: UUID; var date: Date; var stage: Int; var sec: Double; var stops: Int; var release: Bool; var relax: Int
+        var firstThreshold: Double? = nil
+
+        init(id: UUID, date: Date, stage: Int, sec: Double, stops: Int, release: Bool, relax: Int, firstThreshold: Double? = nil) {
+            self.id = id; self.date = date; self.stage = stage; self.sec = sec; self.stops = stops
+            self.release = release; self.relax = relax; self.firstThreshold = firstThreshold
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(UUID.self, forKey: .id)
+            date = try c.decode(Date.self, forKey: .date)
+            stage = try c.decode(Int.self, forKey: .stage)
+            sec = try c.decode(Double.self, forKey: .sec)
+            stops = try c.decode(Int.self, forKey: .stops)
+            release = try c.decode(Bool.self, forKey: .release)
+            relax = try c.decode(Int.self, forKey: .relax)
+            firstThreshold = try c.decodeIfPresent(Double.self, forKey: .firstThreshold)
+        }
+    }
+    struct TrainerSet: Codable {
+        var week: Int; var start: Date; var cooldown: Int; var scale: Double; var hours: [Int]
+        var audio: String; var volume: Float; var stage: Int
+        var postCooldown: Bool? = nil
+
+        init(week: Int, start: Date, cooldown: Int, scale: Double, hours: [Int], audio: String, volume: Float, stage: Int, postCooldown: Bool? = nil) {
+            self.week = week; self.start = start; self.cooldown = cooldown; self.scale = scale; self.hours = hours
+            self.audio = audio; self.volume = volume; self.stage = stage; self.postCooldown = postCooldown
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            week = try c.decode(Int.self, forKey: .week)
+            start = try c.decode(Date.self, forKey: .start)
+            cooldown = try c.decode(Int.self, forKey: .cooldown)
+            scale = try c.decode(Double.self, forKey: .scale)
+            hours = try c.decode([Int].self, forKey: .hours)
+            audio = try c.decode(String.self, forKey: .audio)
+            volume = try c.decode(Float.self, forKey: .volume)
+            stage = try c.decode(Int.self, forKey: .stage)
+            postCooldown = try c.decodeIfPresent(Bool.self, forKey: .postCooldown)
+        }
+    }
     struct Libido: Codable { var id: UUID; var at: Date; var type: String; var score: Int?; var stim: Int?; var count: Int; var time: String? }
     struct Energy: Codable { var hours: Int; var lead: Int; var limit: Int; var cooldown: Int; var weekends: Bool; var dates: [Date] }
     struct Preset: Codable { var id: UUID; var name: String; var mode: String; var min: Int; var max: Int; var minutes: Int
@@ -215,11 +256,12 @@ struct BackupPayload: Codable {
         }
         p.edging = all(ctx, EdgingSessionLog.self).map {
             .init(id: $0.id, date: $0.date, stage: $0.stage, sec: $0.totalDurationSec, stops: $0.stopCycleCount,
-                  release: $0.finishedWithRelease, relax: $0.relaxationScore)
+                  release: $0.finishedWithRelease, relax: $0.relaxationScore, firstThreshold: $0.firstThresholdSec)
         }
         p.trainerSettings = all(ctx, TrainerSettings.self).first.map {
             .init(week: $0.currentProgramWeek, start: $0.programStartDate, cooldown: $0.cooldownSec, scale: $0.hapticIntensityScale,
-                  hours: $0.dailyReminderHours, audio: $0.audioPulseMode, volume: $0.audioPulseVolume, stage: $0.edgingStage)
+                  hours: $0.dailyReminderHours, audio: $0.audioPulseMode, volume: $0.audioPulseVolume, stage: $0.edgingStage,
+                  postCooldown: $0.postEdgingCooldownEnabled)
         }
         p.libido = all(ctx, LibidoLog.self).map {
             .init(id: $0.id, at: $0.timestamp, type: $0.type, score: $0.conditionScore, stim: $0.stimulationLevel, count: $0.count, time: $0.timeOfDay)
@@ -320,7 +362,7 @@ struct BackupPayload: Codable {
         for e in edging where !haveEdge.contains(e.id) {
             let n = EdgingSessionLog(stage: e.stage)
             n.id = e.id; n.date = e.date; n.totalDurationSec = e.sec; n.stopCycleCount = e.stops
-            n.finishedWithRelease = e.release; n.relaxationScore = e.relax
+            n.finishedWithRelease = e.release; n.relaxationScore = e.relax; n.firstThresholdSec = e.firstThreshold
             ctx.insert(n)
         }
         if let t = trainerSettings, BackupPayload.all(ctx, TrainerSettings.self).isEmpty {
@@ -328,6 +370,7 @@ struct BackupPayload: Codable {
             n.currentProgramWeek = t.week; n.programStartDate = t.start; n.cooldownSec = t.cooldown
             n.hapticIntensityScale = t.scale; n.dailyReminderHours = t.hours; n.audioPulseMode = t.audio
             n.audioPulseVolume = t.volume; n.edgingStage = t.stage
+            n.postEdgingCooldownEnabled = t.postCooldown ?? true
             ctx.insert(n)
         }
 

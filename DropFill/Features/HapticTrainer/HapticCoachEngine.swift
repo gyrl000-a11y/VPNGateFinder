@@ -2,6 +2,72 @@ import AVFoundation
 import CoreHaptics
 import UIKit
 
+/// 햅틱 엔진 복구 상태 머신 (순수 계산, 단위 테스트용)
+enum HapticRecoveryPolicy {
+    struct State: Equatable {
+        var engineCreated = false
+        var engineRunning = false
+        var needsRecreate = false
+        var activeLoopCount = 0
+    }
+
+    enum Event: Equatable {
+        case ensure
+        case stopped
+        case reset
+        case interruptionBegan
+        case interruptionEnded
+        case becameActive
+        case audioSessionChanged
+    }
+
+    struct Action: Equatable {
+        var recreate: Bool
+        var start: Bool
+        var notifyLoops: Bool
+    }
+
+    nonisolated static func reduce(state: inout State, event: Event) -> Action {
+        switch event {
+        case .ensure:
+            if !state.engineCreated || state.needsRecreate {
+                state.engineCreated = true
+                state.needsRecreate = false
+                state.engineRunning = true
+                return Action(recreate: true, start: true, notifyLoops: false)
+            }
+            if !state.engineRunning {
+                state.engineRunning = true
+                return Action(recreate: false, start: true, notifyLoops: false)
+            }
+            return Action(recreate: false, start: false, notifyLoops: false)
+
+        case .stopped:
+            state.engineRunning = false
+            return Action(recreate: false, start: false, notifyLoops: false)
+
+        case .reset:
+            state.engineRunning = false
+            state.needsRecreate = true
+            return Action(recreate: false, start: false, notifyLoops: false)
+
+        case .interruptionBegan:
+            state.engineRunning = false
+            return Action(recreate: false, start: false, notifyLoops: false)
+
+        case .interruptionEnded, .becameActive, .audioSessionChanged:
+            guard state.engineCreated || state.activeLoopCount > 0 else {
+                return Action(recreate: false, start: false, notifyLoops: false)
+            }
+            let recreate = !state.engineCreated || state.needsRecreate
+            state.engineCreated = true
+            state.needsRecreate = false
+            state.engineRunning = true
+            return Action(recreate: recreate, start: true, notifyLoops: state.activeLoopCount > 0)
+        }
+    }
+}
+
 /// CoreHaptics 파형: 지근 수축(서서히 조임), 속근 단발, 완전 이완, 역케겔 호흡 웨이브, 리듬 비트
 @MainActor
 final class HapticCoachEngine {
@@ -13,27 +79,131 @@ final class HapticCoachEngine {
     private let fallback = UIImpactFeedbackGenerator(style: .soft)
     let supported = CHHapticEngine.capabilitiesForHardware().supportsHaptics
 
-    private func ensureEngine() -> CHHapticEngine? {
+    private var isEngineRunning = false
+    private var needsRecreate = false
+    private var recoveryHooks: [UUID: @MainActor () -> Void] = [:]
+    private var observers: [NSObjectProtocol] = []
+
+    private init() {
+        let nc = NotificationCenter.default
+        observers.append(nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.handleForegroundRecovery() }
+        })
+        observers.append(nc.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            let type = raw.flatMap(AVAudioSession.InterruptionType.init(rawValue:))
+            Task { @MainActor in
+                if type == .began {
+                    self?.isEngineRunning = false
+                } else if type == .ended {
+                    self?.handleAudioSessionRecovery()
+                }
+            }
+        })
+        observers.append(nc.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                self?.engine = nil
+                self?.isEngineRunning = false
+                self?.needsRecreate = true
+                self?.handleAudioSessionRecovery()
+            }
+        })
+    }
+
+    @discardableResult
+    func registerRecoveryHook(_ hook: @escaping @MainActor () -> Void) -> UUID {
+        let id = UUID()
+        recoveryHooks[id] = hook
+        return id
+    }
+
+    func unregisterRecoveryHook(_ id: UUID?) {
+        guard let id else { return }
+        recoveryHooks.removeValue(forKey: id)
+    }
+
+    private func notifyRecoveryHooks() {
+        for hook in recoveryHooks.values { hook() }
+    }
+
+    /// 엔진이 없거나 멈췄으면 즉시 생성·시작 (isAutoShutdownEnabled = false)
+    @discardableResult
+    func ensureRunning() -> CHHapticEngine? {
         guard supported else { return nil }
-        if let e = engine { return e }
+        if needsRecreate {
+            engine = nil
+            isEngineRunning = false
+            needsRecreate = false
+        }
+        if let e = engine {
+            if !isEngineRunning {
+                do {
+                    try e.start()
+                    isEngineRunning = true
+                } catch {
+                    engine = nil
+                    isEngineRunning = false
+                    return createAndStartEngine()
+                }
+            }
+            return e
+        }
+        return createAndStartEngine()
+    }
+
+    private func createAndStartEngine() -> CHHapticEngine? {
         do {
             let e = try CHHapticEngine()
             e.playsHapticsOnly = true
-            // 전화·다른 앱 때문에 멈추거나 초기화되면 자동 복구
-            e.resetHandler = { [weak e] in try? e?.start() }
-            e.stoppedHandler = { [weak self] _ in Task { @MainActor in self?.engine = nil } }
+            e.isAutoShutdownEnabled = false
+            e.resetHandler = { [weak self] in
+                Task { @MainActor in
+                    self?.isEngineRunning = false
+                    self?.needsRecreate = false
+                    _ = self?.ensureRunning()
+                    self?.notifyRecoveryHooks()
+                }
+            }
+            e.stoppedHandler = { [weak self] _ in
+                Task { @MainActor in
+                    self?.isEngineRunning = false
+                }
+            }
             try e.start()
             engine = e
+            isEngineRunning = true
             return e
         } catch {
+            engine = nil
+            isEngineRunning = false
             return nil
         }
+    }
+
+    /// scenePhase == .active 복귀 시 엔진 및 진행 중인 루프 복구
+    func handleForegroundRecovery() {
+        guard supported, (engine != nil || !recoveryHooks.isEmpty) else { return }
+        isEngineRunning = false
+        _ = ensureRunning()
+        notifyRecoveryHooks()
+    }
+
+    /// 오디오 세션 변경/인터럽션 종료 직후 엔진 재기동 및 루프 복구
+    func recoverAfterAudioSessionChange() {
+        guard supported, (engine != nil || !recoveryHooks.isEmpty) else { return }
+        isEngineRunning = false
+        _ = ensureRunning()
+        notifyRecoveryHooks()
+    }
+
+    func handleAudioSessionRecovery() {
+        recoverAfterAudioSessionChange()
     }
 
     private func scaled(_ v: Double) -> Float { Float(min(1, max(0, v * intensityScale))) }
 
     private func play(_ events: [CHHapticEvent], curves: [CHHapticParameterCurve] = []) {
-        guard let e = ensureEngine() else {
+        guard let e = ensureRunning() else {
             fallback.impactOccurred(intensity: CGFloat(min(1, 0.6 * intensityScale)))
             return
         }
@@ -43,7 +213,19 @@ final class HapticCoachEngine {
             try p.start(atTime: CHHapticTimeImmediate)
             player = p
         } catch {
-            try? e.start()
+            // 실패 시 1회 엔진 재생성 후 재시도
+            engine = nil
+            isEngineRunning = false
+            needsRecreate = true
+            if let retryEngine = ensureRunning() {
+                do {
+                    let p = try retryEngine.makeAdvancedPlayer(with: CHHapticPattern(events: events, parameterCurves: curves))
+                    try p.start(atTime: CHHapticTimeImmediate)
+                    player = p
+                    return
+                } catch {}
+            }
+            fallback.impactOccurred(intensity: CGFloat(min(1, 0.6 * intensityScale)))
         }
     }
 
@@ -145,6 +327,7 @@ final class AudioPulseCoach {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, options: [.mixWithOthers])
         try? session.setActive(true)
+        HapticCoachEngine.shared.recoverAfterAudioSessionChange()
         let fmt = engine.outputNode.inputFormat(forBus: 0)
         let sr = fmt.sampleRate > 0 ? fmt.sampleRate : 44_100
         let node = Self.makeNode(tone, sampleRate: sr)

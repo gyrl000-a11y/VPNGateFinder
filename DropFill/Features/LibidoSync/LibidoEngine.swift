@@ -289,3 +289,25 @@ enum OptimalSaveAnalyzer {
         return Recommendation(hours: h.0, freq: f.0, averageScore: h.1, samples: s.count)
     }
 }
+
+/// 특정 날짜의 활동 요약 (통합 활동 달력 점 표시 · 월간 요약용)
+struct DayActivitySummary: Equatable {
+    var soloCount: Int = 0
+    var edgingCount: Int = 0
+    var partnerCount: Int = 0
+
+    var hasAny: Bool { soloCount > 0 || edgingCount > 0 || partnerCount > 0 }
+
+    nonisolated static func summarize(_ events: [LibidoInput.Event], on date: Date,
+                                      calendar: Calendar = CycleCalculator.calendar) -> DayActivitySummary {
+        var out = DayActivitySummary()
+        for e in events where calendar.isDate(e.date, inSameDayAs: date) {
+            switch e.kind {
+            case .soloRelease: out.soloCount += max(1, e.count)
+            case .soloEdgingOnly: out.edgingCount += max(1, e.count)
+            case .partnerIntimacy: out.partnerCount += 1
+            }
+        }
+        return out
+    }
+}

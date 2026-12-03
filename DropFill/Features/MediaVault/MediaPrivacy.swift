@@ -54,6 +54,7 @@ enum MediaPrivacy {
         try? s.setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
         try? s.setActive(true)
         clearNowPlaying()
+        HapticCoachEngine.shared.recoverAfterAudioSessionChange()
     }
 
     /// 잠금 화면 정보와 원격 버튼(재생·멈춤·건너뛰기)을 비움

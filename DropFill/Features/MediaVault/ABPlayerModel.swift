@@ -46,6 +46,7 @@ final class ABPlayerModel: ObservableObject {
     private(set) var buckets: [Int] = []
     private(set) var clips: [MediaClip] = []
     var boost = false { didSet { applyRate() } }
+    var baseRate: Double = 1.0 { didSet { applyRate() } }
     var volume: Float = 1 { didSet { player.volume = volume } }
     /// 스피커 무음 안전장치·음소거 버튼
     var muted = false { didSet { player.isMuted = muted } }
@@ -189,7 +190,7 @@ final class ABPlayerModel: ObservableObject {
     /// 길게 눌렀을 때 배속 (2배는 너무 빨라서 1.5배)
     static let boostRate: Double = 1.5
 
-    private var currentRate: Float { boost ? Float(Self.boostRate) : 1.0 }
+    private var currentRate: Float { Float(boost ? max(baseRate, Self.boostRate) : baseRate) }
 
     private func applyRate() {
         player.defaultRate = currentRate
@@ -379,6 +380,7 @@ final class ABPlayerModel: ObservableObject {
         pause()
         breathingLeft = cooldownSec
         breathIn = true
+        _ = HapticCoachEngine.shared.ensureRunning()
         breathTask = Task { [weak self] in
             var left = self?.cooldownSec ?? 25
             var phaseSec = 0

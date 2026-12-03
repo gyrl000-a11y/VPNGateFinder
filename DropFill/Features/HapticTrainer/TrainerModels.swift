@@ -28,6 +28,8 @@ final class EdgingSessionLog {
     var finishedWithRelease: Bool = false
     /// 1~5 (끝나고 스스로 매김)
     var relaxationScore: Int = 0
+    /// 첫 임계점(스톱 1회차)까지 걸린 시간(초)
+    var firstThresholdSec: Double? = nil
 
     init(stage: Int) { self.stage = stage }
 }
@@ -45,6 +47,8 @@ final class TrainerSettings {
     var audioPulseMode: String = "both"
     var audioPulseVolume: Float = 0.6
     var edgingStage: Int = 1
+    /// 비사정 엣징 종료 시 2분 역케겔·복식호흡 쿨다운 표시 여부 (켜져 있어도 원탭 스킵 가능)
+    var postEdgingCooldownEnabled: Bool = true
 
     init() {}
 
@@ -138,4 +142,71 @@ struct EdgingSessionSummary: Equatable {
     var stage: Int
     var durationSec: Double
     var stops: Int
+}
+
+/// 비사정 엣징 과부하·심야 안내 배너 및 추이 계산 (강제 차단 없음, 순수 함수)
+enum EdgingAdvisor {
+    struct Advisory: Equatable, Identifiable {
+        enum Kind: String { case congestion, lateNight }
+        var kind: Kind
+        var title: String
+        var message: String
+        var id: String { kind.rawValue + ":" + title }
+    }
+
+    struct TrendPoint: Equatable, Identifiable {
+        var id: UUID
+        var date: Date
+        var durationSec: Double
+        var stops: Int
+        var firstThresholdSec: Double?
+    }
+
+    struct TrendSummary: Equatable {
+        var count: Int
+        var avgDurationSec: Double
+        var avgStops: Double
+        var avgFirstThresholdSec: Double?
+    }
+
+    /// 같은 날 1회 이상 완료, 15분(900초) 경과, 밤 11시–새벽 3시 시작 시 안내 배너만 반환
+    nonisolated static func advisories(todayNonReleaseCount: Int, elapsedSec: Double, startDate: Date,
+                                       calendar: Calendar = .current) -> [Advisory] {
+        var out: [Advisory] = []
+        if todayNonReleaseCount >= 1 {
+            out.append(Advisory(
+                kind: .congestion,
+                title: "오늘 비사정 엣징 \(todayNonReleaseCount)회 완료 · 울혈 주의",
+                message: "같은 날 반복하면 골반·전립선 울혈이 올 수 있어요. 원하면 그대로 진행해도 돼요."
+            ))
+        }
+        if elapsedSec >= 900 {
+            out.append(Advisory(
+                kind: .congestion,
+                title: "15분 경과 · 울혈 주의",
+                message: "15–20분을 넘기면 울혈과 피로가 쌓이기 쉬워요. 원하면 계속 진행하거나 역케겔로 마무리할 수 있어요."
+            ))
+        }
+        let hour = calendar.component(.hour, from: startDate)
+        if hour >= 23 || hour < 3 {
+            out.append(Advisory(
+                kind: .lateNight,
+                title: "심야 시작 · 취침 각성 주의",
+                message: "밤 11시–새벽 3시에는 각성으로 잠들기 어려울 수 있어요. 원하면 그대로 진행해도 돼요."
+            ))
+        }
+        return out
+    }
+
+    nonisolated static func summarizeTrend(_ points: [TrendPoint]) -> TrendSummary {
+        guard !points.isEmpty else {
+            return TrendSummary(count: 0, avgDurationSec: 0, avgStops: 0, avgFirstThresholdSec: nil)
+        }
+        let n = Double(points.count)
+        let avgDur = points.reduce(0.0) { $0 + $1.durationSec } / n
+        let avgStops = Double(points.reduce(0) { $0 + $1.stops }) / n
+        let thresholds = points.compactMap(\.firstThresholdSec)
+        let avgFirst = thresholds.isEmpty ? nil : thresholds.reduce(0, +) / Double(thresholds.count)
+        return TrendSummary(count: points.count, avgDurationSec: avgDur, avgStops: avgStops, avgFirstThresholdSec: avgFirst)
+    }
 }
