@@ -238,25 +238,63 @@ enum PacerColors {
     }
 }
 
-/// 영상 위 4면 테두리 글로우 (가운데는 가리지 않음, 터치 통과)
+/// 영상 위 4면 두꺼운 안쪽 그라데이션 테두리 글로우 (가운데는 가리지 않음, 터치 통과)
 struct EdgePulseOverlayView: View {
     let engine: RhythmPacerEngine
     @State private var glow = 0.0
 
     var body: some View {
         let c = PacerColors.color(engine.colorIndex, bpm: engine.bpm)
-        let k = engine.intensity
-        RoundedRectangle(cornerRadius: 44, style: .continuous)
-            .strokeBorder(c.opacity((0.15 + 0.85 * glow) * k), lineWidth: (4 + 6 * glow) * (0.5 + 0.5 * k))
-            .shadow(color: c.opacity(0.8 * glow * k), radius: 14 * glow * k)
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-            .opacity(engine.edgePulse && engine.running && !engine.inBreak ? 1 : 0)
-            .onChange(of: engine.beat) { _, _ in
-                glow = 1
-                withAnimation(.easeOut(duration: min(0.6, 45 / max(engine.bpm, 1)))) { glow = 0 }
+        let k = max(0.2, engine.intensity)
+        let edgeAlpha = (0.18 + 0.66 * glow) * k
+        let stops: [Gradient.Stop] = [
+            .init(color: c.opacity(edgeAlpha), location: 0.0),
+            .init(color: c.opacity(edgeAlpha * 0.52), location: 0.34),
+            .init(color: c.opacity(edgeAlpha * 0.16), location: 0.72),
+            .init(color: .clear, location: 1.0),
+        ]
+
+        GeometryReader { geo in
+            let depth = max(32, min(geo.size.width, geo.size.height) * (0.09 + 0.08 * glow) * (0.55 + 0.45 * k))
+            ZStack {
+                // 4면 안쪽 그라데이션 비네팅
+                VStack(spacing: 0) {
+                    LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
+                        .frame(height: depth)
+                    Spacer(minLength: 0)
+                    LinearGradient(stops: stops, startPoint: .bottom, endPoint: .top)
+                        .frame(height: depth)
+                }
+                HStack(spacing: 0) {
+                    LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing)
+                        .frame(width: depth)
+                    Spacer(minLength: 0)
+                    LinearGradient(stops: stops, startPoint: .trailing, endPoint: .leading)
+                        .frame(width: depth)
+                }
+
+                // 코너를 따라 안쪽으로 자연스럽게 번지는 아우라
+                RoundedRectangle(cornerRadius: 48, style: .continuous)
+                    .strokeBorder(c.opacity((0.20 + 0.65 * glow) * k),
+                                  lineWidth: (12 + 16 * glow) * (0.5 + 0.5 * k))
+                    .blur(radius: 10 + 10 * glow)
+                    .clipShape(RoundedRectangle(cornerRadius: 48, style: .continuous))
+
+                // 얇은 외곽 액센트 림 하이라이트
+                RoundedRectangle(cornerRadius: 48, style: .continuous)
+                    .strokeBorder(c.opacity((0.22 + 0.72 * glow) * k),
+                                  lineWidth: (2.5 + 3.5 * glow) * (0.5 + 0.5 * k))
+                    .blendMode(.plusLighter)
             }
-            .accessibilityHidden(true)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .opacity(engine.edgePulse && engine.running && !engine.inBreak ? 1 : 0)
+        .onChange(of: engine.beat) { _, _ in
+            glow = 1
+            withAnimation(.easeOut(duration: min(0.65, 48 / max(engine.bpm, 1)))) { glow = 0 }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -306,11 +344,14 @@ struct RhythmPacerStandaloneView: View {
     @Query private var custom: [RhythmPresetConfig]
     @State private var ring = 1.0
     @State private var pausedByScene = false
+    var twistRule: ChallengeTwistRule = .none
     /// 챌린지에서 시작했으면 목표 달성 시 기록
     var onComplete: ((Bool) -> Void)?
 
-    init(preset: RhythmPreset = .gradualBuild, minutes: Int = 8, onComplete: ((Bool) -> Void)? = nil) {
+    init(preset: RhythmPreset = .gradualBuild, minutes: Int = 8,
+         twistRule: ChallengeTwistRule = .none, onComplete: ((Bool) -> Void)? = nil) {
         _engine = StateObject(wrappedValue: RhythmPacerEngine(preset: preset, durationMin: minutes))
+        self.twistRule = twistRule
         self.onComplete = onComplete
     }
 
@@ -342,6 +383,9 @@ struct RhythmPacerStandaloneView: View {
                     .glassEffect(.regular.interactive(), in: .capsule)
                 }
                 .foregroundStyle(.white)
+                if twistRule != .none {
+                    StatusPill(text: "변주: \(twistRule.rawValue)", color: AppTheme.neonAmber, icon: "sparkles")
+                }
                 if engine.inBreak {
                     CooldownGuideCapsule(remaining: engine.breakRemainingSec, total: 20, breathIn: engine.breathIn)
                         .transition(.move(edge: .top).combined(with: .opacity))
@@ -405,7 +449,6 @@ struct RhythmPacerStandaloneView: View {
                 engine.pause()
             } else if pausedByScene {
                 pausedByScene = false
-                HapticCoachEngine.shared.handleForegroundRecovery()
                 engine.start()
             }
         }

@@ -523,7 +523,14 @@ struct EdgingPacerView: View {
         )
         return VStack(spacing: 16) {
             HStack {
-                Button { finishing = true } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
+                Button {
+                    if !r.started && r.elapsed == 0 {
+                        r.end()
+                        dismiss()
+                    } else {
+                        finishing = true
+                    }
+                } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
                     .glassEffect(.regular.interactive(), in: .circle)
                     .accessibilityLabel("끝내기")
                 Spacer()
@@ -741,6 +748,13 @@ private struct TrainerSettingsSheet: View {
                                                               set: { settings.audioPulseVolume = Float($0) }),
                               range: 0.1...1.0, step: 0.05, format: { "\(Int($0 * 100))%" }, tint: AppTheme.neonCyan)
                     MicroCaption("소리는 에어팟·이어폰이 연결돼 있을 때만 나요. 스피커로는 실수로 들리지 않게 자동으로 꺼져요.")
+                    Hairline()
+                    PrimaryActionButton(title: "진동·신호 테스트 (1초)", icon: "iphone.radiowaves.left.and.right",
+                                        color: AppTheme.neonCyan, filled: false) {
+                        TrainingCue.apply(settings)
+                        _ = HapticCoachEngine.shared.ensureRunning()
+                        HapticCoachEngine.shared.contract(1.0)
+                    }
                 }
                 BentoCard {
                     SectionHeaderRow("케겔 알림")

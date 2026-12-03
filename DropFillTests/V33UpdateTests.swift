@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import UIKit
 import XCTest
 @testable import DropFill
 
@@ -78,6 +79,12 @@ final class V33UpdateTests: XCTestCase {
         XCTAssertEqual(rerolled.playbackRate, first.playbackRate)
         XCTAssertEqual(rerolled.twistRule, first.twistRule)
         XCTAssertEqual(rerolled.minutes, first.minutes)
+
+        // 상단 필터(비사정 전용)는 잠긴 goal(마무리 허용)보다 우선
+        var goalLocks = ChallengeLocks()
+        goalLocks.toggle(.goal)
+        let forcedNonRelease = SoloChallengeDirector.make(ctx, now: now, previous: rel, locks: goalLocks, random: { 0.5 })
+        XCTAssertEqual(forcedNonRelease.finishGoal, .nonRelease)
     }
 
     // MARK: 3. 쿨다운 행동 지시

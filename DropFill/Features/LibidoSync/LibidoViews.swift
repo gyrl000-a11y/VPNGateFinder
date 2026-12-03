@@ -193,6 +193,7 @@ struct LibidoSyncDashboardView: View {
             tick = Date()
         } }
         .sheet(isPresented: $showSettings) { if let c = cfg { EnergySaveSettingsSheet(config: c) } }
+        .onChange(of: logs.count) { _, _ in tick = Date() }
         .onAppear {
             if configs.isEmpty { ctx.insert(EnergySaveConfig()); try? ctx.save() }
             tick = Date()
@@ -327,6 +328,8 @@ private struct EnergySaveSettingsSheet: View {
 struct SoloLogEditorView: View {
     @Environment(\.modelContext) private var ctx
     @Query(sort: \LibidoLog.timestamp, order: .reverse) private var logs: [LibidoLog]
+    @Query(sort: \CycleRecord.startDate, order: .reverse) private var cycleRecords: [CycleRecord]
+    @Query private var cycleSettings: [CycleSettings]
     @State private var month = Date()
     @State private var selected: Set<Date> = []
     @State private var editing: PickedDay?
@@ -335,9 +338,22 @@ struct SoloLogEditorView: View {
     private var events: [LibidoInput.Event] {
         logs.map { .init(kind: $0.kind, date: $0.timestamp, count: $0.count, score: $0.conditionScore) }
     }
+    private var periods: [CycleCalculator.Period] { cycleRecords.map(\.period) }
+    private var cycleStats: CycleStats {
+        let cs = cycleSettings.first
+        return CycleCalculator.stats(periods: periods,
+                                     defaultCycle: cs?.defaultCycleLength ?? 28,
+                                     defaultPeriod: cs?.defaultPeriodLength ?? 5,
+                                     excludeOutliers: cs?.excludeOutliers ?? true)
+    }
 
     private func summary(on d: Date) -> DayActivitySummary {
         DayActivitySummary.summarize(events, on: d, calendar: cal)
+    }
+
+    private func phaseHint(on d: Date, stats: CycleStats) -> CyclePhase? {
+        guard !periods.isEmpty else { return nil }
+        return CycleCalculator.info(for: d, periods: periods, stats: stats)?.phase
     }
 
     private var monthSummary: DayActivitySummary {
@@ -355,14 +371,19 @@ struct SoloLogEditorView: View {
 
     var body: some View {
         let ms = monthSummary
+        let stats = cycleStats
         OLEDScroll {
             BentoCard {
-                SoloMonthGrid(month: $month, selected: $selected, summary: summary(on:)) { d in editing = PickedDay(date: d) }
+                SoloMonthGrid(month: $month, selected: $selected, summary: summary(on:),
+                              phaseHint: { phaseHint(on: $0, stats: stats) }) { d in editing = PickedDay(date: d) }
                 Hairline()
                 HStack(spacing: 14) {
                     legendDot("솔로", AppTheme.neonAmber)
                     legendDot("비사정 엣징", AppTheme.neonCyan)
                     legendDot("파트너 관계", AppTheme.neonPink)
+                }
+                if !periods.isEmpty {
+                    MicroCaption("배경 테두리: 초록(저위험) · 빨강(가임기) · 분홍(생리)", color: AppTheme.textTertiary)
                 }
                 MicroCaption("날짜를 누르면 3가지 활동을 모두 추가·수정·삭제할 수 있어요. 길게 누르면 여러 날을 골라 솔로 1회씩 넣어요.")
             }
@@ -421,6 +442,7 @@ private struct SoloMonthGrid: View {
     @Binding var month: Date
     @Binding var selected: Set<Date>
     let summary: (Date) -> DayActivitySummary
+    var phaseHint: (Date) -> CyclePhase? = { _ in nil }
     let onTap: (Date) -> Void
     private let cal = CycleCalculator.calendar
 
@@ -448,6 +470,7 @@ private struct SoloMonthGrid: View {
                 ForEach(Array(cells.enumerated()), id: \.offset) { _, d in
                     if let d {
                         let s = summary(d)
+                        let hint = phaseHint(d)
                         let future = d > Date()
                         let isSel = selected.contains(d)
                         VStack(spacing: 3) {
@@ -467,7 +490,13 @@ private struct SoloMonthGrid: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(isSel ? AppTheme.neonAmber.opacity(0.3) : (s.hasAny ? Color.white.opacity(0.06) : Color.clear)))
+                            .fill(isSel ? AppTheme.neonAmber.opacity(0.3) : (s.hasAny ? Color.white.opacity(0.06) : hintFill(hint))))
+                        .overlay {
+                            if let border = hintBorder(hint), !isSel {
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(border, lineWidth: 1)
+                            }
+                        }
                         .opacity(future ? 0.3 : 1)
                         .contentShape(Rectangle())
                         .onTapGesture {
@@ -486,6 +515,24 @@ private struct SoloMonthGrid: View {
     }
 
     private func toggle(_ d: Date) { if selected.contains(d) { selected.remove(d) } else { selected.insert(d) } }
+
+    private func hintFill(_ p: CyclePhase?) -> Color {
+        switch p {
+        case .lutealLow: return AppTheme.neonGreen.opacity(0.08)
+        case .fertile: return AppTheme.neonCrimson.opacity(0.08)
+        case .period: return AppTheme.neonPink.opacity(0.08)
+        default: return Color.clear
+        }
+    }
+
+    private func hintBorder(_ p: CyclePhase?) -> Color? {
+        switch p {
+        case .lutealLow: return AppTheme.neonGreen.opacity(0.28)
+        case .fertile: return AppTheme.neonCrimson.opacity(0.28)
+        case .period: return AppTheme.neonPink.opacity(0.28)
+        default: return nil
+        }
+    }
 }
 
 private struct DayActivitySheet: View {

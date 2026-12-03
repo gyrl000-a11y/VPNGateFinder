@@ -81,6 +81,8 @@ final class HapticCoachEngine {
 
     private var isEngineRunning = false
     private var needsRecreate = false
+    private var isRecovering = false
+    private var lastForegroundRecovery: Date = .distantPast
     private var recoveryHooks: [UUID: @MainActor () -> Void] = [:]
     private var observers: [NSObjectProtocol] = []
 
@@ -180,20 +182,27 @@ final class HapticCoachEngine {
         }
     }
 
-    /// scenePhase == .active 복귀 시 엔진 및 진행 중인 루프 복구
+    /// scenePhase == .active 복귀 시 엔진 및 진행 중인 루프 복구 (0.35초 디바운스)
     func handleForegroundRecovery() {
-        guard supported, (engine != nil || !recoveryHooks.isEmpty) else { return }
+        guard supported, !isRecovering, (engine != nil || !recoveryHooks.isEmpty) else { return }
+        let now = Date()
+        guard now.timeIntervalSince(lastForegroundRecovery) >= 0.35 else { return }
+        lastForegroundRecovery = now
+        isRecovering = true
+        defer { isRecovering = false }
         isEngineRunning = false
         _ = ensureRunning()
         notifyRecoveryHooks()
     }
 
     /// 오디오 세션 변경/인터럽션 종료 직후 엔진 재기동 및 루프 복구
-    func recoverAfterAudioSessionChange() {
-        guard supported, (engine != nil || !recoveryHooks.isEmpty) else { return }
+    func recoverAfterAudioSessionChange(notifyLoops: Bool = true) {
+        guard supported, !isRecovering, (engine != nil || !recoveryHooks.isEmpty) else { return }
+        isRecovering = true
+        defer { isRecovering = false }
         isEngineRunning = false
         _ = ensureRunning()
-        notifyRecoveryHooks()
+        if notifyLoops { notifyRecoveryHooks() }
     }
 
     func handleAudioSessionRecovery() {
@@ -312,9 +321,28 @@ final class AudioPulseCoach {
     private var source: AVAudioSourceNode?
     private let tone = Tone()
     private var started = false
+    private var interruptionObserver: NSObjectProtocol?
     var volume: Float = 0.6 { didSet { tone.gain = volume } }
     /// 톤 엔진이 돌고 있는지 (이때는 오디오 세션을 끄지 않음)
     var isRunning: Bool { started && engine.isRunning }
+
+    private init() {
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            let type = raw.flatMap(AVAudioSession.InterruptionType.init(rawValue:))
+            Task { @MainActor in
+                guard let self, type == .ended, self.started, !self.engine.isRunning else { return }
+                let session = AVAudioSession.sharedInstance()
+                try? session.setCategory(.playback, options: [.mixWithOthers])
+                try? session.setActive(true)
+                try? self.engine.start()
+            }
+        }
+    }
 
     /// 블루투스·유선 이어폰이 연결돼 있는지 (스피커면 소리를 내지 않음)
     var headphonesConnected: Bool {
@@ -327,7 +355,6 @@ final class AudioPulseCoach {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, options: [.mixWithOthers])
         try? session.setActive(true)
-        HapticCoachEngine.shared.recoverAfterAudioSessionChange()
         let fmt = engine.outputNode.inputFormat(forBus: 0)
         let sr = fmt.sampleRate > 0 ? fmt.sampleRate : 44_100
         let node = Self.makeNode(tone, sampleRate: sr)
@@ -339,6 +366,7 @@ final class AudioPulseCoach {
             source = node
             started = true
             sampleRate = sr
+            HapticCoachEngine.shared.recoverAfterAudioSessionChange(notifyLoops: false)
         } catch {
             return false
         }

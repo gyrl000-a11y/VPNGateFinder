@@ -29,6 +29,7 @@ struct VaultListView: View {
     @State private var deleting: VaultMediaItem?
     @State private var showFeed = false
     @State private var feedInitialFilter: HighlightFeedBuilder.FeedFilter = .all
+    @State private var feedLoopClip = true
 
     struct PlayerTarget: Identifiable {
         let id = UUID()
@@ -56,7 +57,8 @@ struct VaultListView: View {
     /// 영상별 구간 수 (카드마다 전체를 훑지 않게 한 번에 계산)
     private var clipCounts: [UUID: Int] { Dictionary(allClips.map { ($0.mediaID, 1) }, uniquingKeysWith: +) }
     /// 릴·피드에 쓸 구간이 있는지 (구간 목록 전체를 만들지 않고 확인)
-    private var hasHighlights: Bool { !allClips.isEmpty || heatmaps.contains { $0.buckets.contains { $0 > 0 } } }
+    private var hasHighlights: Bool { !allClips.isEmpty || hasHeatmapPeaks }
+    private var hasHeatmapPeaks: Bool { heatmaps.contains { $0.buckets.contains { $0 > 0 } } }
 
     var body: some View {
         let counts = clipCounts
@@ -110,7 +112,9 @@ struct VaultListView: View {
         .fullScreenCover(item: $playing) { t in
             ABLoopPlayerView(mode: t.mode, context: ctx)
         }
-        .fullScreenCover(isPresented: $showFeed) { HighlightShortsFeedView(filter: feedInitialFilter) }
+        .fullScreenCover(isPresented: $showFeed) {
+            HighlightShortsFeedView(filter: feedInitialFilter, loopClip: feedLoopClip)
+        }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.movie, .video, .mpeg4Movie],
                       allowsMultipleSelection: true) { r in importFiles(r) }
         .sheet(item: $tagEditing) { i in TagEditSheet(item: i, known: allTags) }
@@ -133,14 +137,17 @@ struct VaultListView: View {
         HStack(spacing: 10) {
             modeButton("rectangle.stack.fill", "통합 하이라이트 피드", "전체 클립·히트맵 피크를 순서/셔플로 넘겨 봐요") {
                 feedInitialFilter = .all
+                feedLoopClip = true
                 showFeed = true
             }
+            .disabled(!hasHighlights)
             modeButton("flame.fill", "히트맵 피크 릴", "자주 본 구간만 모아서 바로 재생해요") {
                 feedInitialFilter = .heatmapPeaks
+                feedLoopClip = false
                 showFeed = true
             }
+            .disabled(!hasHeatmapPeaks)
         }
-        .disabled(!hasHighlights)
         .overlay(alignment: .bottom) {
             if !hasHighlights {
                 MicroCaption("영상을 보거나 A-B 구간을 저장하면 켜져요.", color: AppTheme.textTertiary)

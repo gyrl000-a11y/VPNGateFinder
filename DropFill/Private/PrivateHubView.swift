@@ -84,7 +84,7 @@ private struct PrivateHubContent: View {
                 }
                 NavigationLink { TrainerDashboardView() } label: {
                     HubTile(icon: "waveform.path", color: AppTheme.neonCyan,
-                            badge: "\(trainer.first?.currentProgramWeek ?? 1)주차",
+                            badge: "\(trainer.first?.week ?? 1)주차",
                             title: "케겔 · 역케겔", value: "오늘 \(todayKegel)/\(dailyTarget)",
                             caption: "조이기 후 힘 빼기(이완)까지 에어팟 저음·진동 가이드")
                 }

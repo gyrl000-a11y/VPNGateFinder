@@ -134,6 +134,7 @@ final class ShortsPlayerPool: ObservableObject {
     }
     private var rate: Float { Float(boost ? max(baseRate, ABPlayerModel.boostRate) : baseRate) }
     private(set) var paused = false
+    private(set) var clipProgress: Double = 0
     @ObservationIgnored var onAdvance: (() -> Void)?
     /// 현재 칸 기준으로 미리 준비해 둘 앞뒤 칸 수
     static let window = 2
@@ -142,6 +143,7 @@ final class ShortsPlayerPool: ObservableObject {
         for i in Array(slots.keys) { release(i) }
         items = list
         current = 0
+        clipProgress = 0
         if !list.isEmpty { focus(0) }
     }
 
@@ -151,6 +153,7 @@ final class ShortsPlayerPool: ObservableObject {
     func focus(_ i: Int) {
         guard items.indices.contains(i) else { return }
         current = i
+        clipProgress = 0
         // iPhone 18 Pro(12GB): 앞뒤 2칸씩 5개를 미리 준비해 빠르게 넘겨도 검은 화면이 없게
         for k in Array(slots.keys) where abs(k - i) > Self.window { release(k) }
         for k in (i - Self.window)...(i + Self.window) where items.indices.contains(k) && slots[k] == nil { prepare(k) }
@@ -206,6 +209,9 @@ final class ShortsPlayerPool: ObservableObject {
     private func tick(_ k: Int, _ t: Double) {
         guard k == current, items.indices.contains(k), slots[k] != nil else { return }
         let c = items[k]
+        let span = max(0.5, c.end - c.start)
+        let p = min(1, max(0, (t - c.start) / span))
+        if abs(p - clipProgress) >= 0.01 { clipProgress = p }
         if t >= c.end {
             if loopClip {
                 seekToStart(k)
@@ -268,7 +274,10 @@ struct HighlightShortsFeedView: View {
     @State private var startedAt = Date()
     @State private var blindRemainingSec = 0
     @State private var blindTask: Task<Void, Never>?
+    @State private var coolTask: Task<Void, Never>?
+    @State private var reported = false
 
+    private let initialLoopClip: Bool
     let baseRate: Double
     let twistRule: ChallengeTwistRule
     /// 챌린지 목표 (분, 스톱 수) — 있으면 위에 진행 상황 표시
@@ -289,11 +298,11 @@ struct HighlightShortsFeedView: View {
         _orderMode = State(initialValue: orderMode)
         _showPacer = State(initialValue: pacerPreset != nil)
         _pacer = StateObject(wrappedValue: RhythmPacerEngine(preset: pacerPreset ?? .waveInterval, durationMin: goal?.minutes ?? 10))
+        self.initialLoopClip = loopClip
         self.goal = goal
         self.baseRate = baseRate
         self.twistRule = twistRule
         self.onComplete = onComplete
-        _ = loopClip
     }
 
     private var tags: [String] { Array(Set(media.flatMap(\.tags))).sorted() }
@@ -353,6 +362,8 @@ struct HighlightShortsFeedView: View {
             if let c = coolLeft {
                 VStack {
                     CooldownGuideCapsule(remaining: c, total: coolTotal, breathIn: breathIn) {
+                        coolTask?.cancel()
+                        coolTask = nil
                         coolLeft = nil
                         pool.resume()
                     }
@@ -361,6 +372,23 @@ struct HighlightShortsFeedView: View {
                     Spacer()
                 }
                 .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            if !feed.isEmpty {
+                VStack {
+                    Spacer()
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Rectangle().fill(Color.white.opacity(0.14))
+                            Rectangle()
+                                .fill(LinearGradient(colors: [AppTheme.neonViolet, AppTheme.neonCyan],
+                                                     startPoint: .leading, endPoint: .trailing))
+                                .frame(width: g.size.width * pool.clipProgress)
+                        }
+                    }
+                    .frame(height: 3)
+                    .allowsHitTesting(false)
+                }
+                .ignoresSafeArea(edges: .bottom)
             }
             if blindRemainingSec > 0 && coolLeft == nil {
                 VStack {
@@ -388,6 +416,7 @@ struct HighlightShortsFeedView: View {
             // 섞이는 오디오 세션(잠금 화면에 안 뜸) + 스피커면 무음으로 시작 + 햅틱 엔진 복구
             MediaPrivacy.prepareVaultPlayback()
             pool.muted = speaker.startMuted
+            pool.loopClip = initialLoopClip
             pool.baseRate = baseRate
             pacer.rateFactor = baseRate
             rebuild(); startedAt = Date(); pool.onAdvance = { advance() }
@@ -400,9 +429,17 @@ struct HighlightShortsFeedView: View {
         .onChange(of: speaker.headphones) { _, h in if speaker.enabled { pool.muted = !h } }
         .onDisappear {
             blindTask?.cancel()
+            coolTask?.cancel()
             pool.tearDown()
             pacer.pause()
             TrainingCue.stop()
+            if onComplete != nil && !reported { reported = true; onComplete?(false) }
+        }
+        .onChange(of: pacer.finished) { _, done in
+            guard done, onComplete != nil, !reported else { return }
+            if let g = goal, stops < g.stops { return }
+            reported = true
+            onComplete?(true)
         }
         .onChange(of: filter) { _, _ in rebuild() }
         .onChange(of: orderMode) { _, _ in rebuild() }
@@ -421,8 +458,6 @@ struct HighlightShortsFeedView: View {
             if p != .active {
                 pool.pause()
                 pacer.pause()
-            } else {
-                HapticCoachEngine.shared.handleForegroundRecovery()
             }
         }
         .fullScreenCover(item: $fullVideo) { m in ABLoopPlayerView(mode: .single(m), context: ctx) }
@@ -481,18 +516,26 @@ struct HighlightShortsFeedView: View {
                 .padding(.horizontal, 14)
             }
             if let g = goal {
-                let mins = Int(Date().timeIntervalSince(startedAt) / 60)
-                HStack {
-                    Text(verbatim: "목표 \(g.minutes)분 · 스톱 \(g.stops)회").font(.caption.weight(.semibold))
-                    Spacer()
-                    Text(verbatim: "\(mins)분 · 스톱 \(stops)회").font(.caption.monospacedDigit())
-                    if mins >= g.minutes && stops >= g.stops {
-                        Button("완료") { onComplete?(true); dismiss() }.buttonStyle(.glassProminent).controlSize(.small)
+                TimelineView(.periodic(from: .now, by: 5)) { ctx in
+                    let mins = Int(ctx.date.timeIntervalSince(startedAt) / 60)
+                    HStack {
+                        Text(verbatim: "목표 \(g.minutes)분 · 스톱 \(g.stops)회").font(.caption.weight(.semibold))
+                        Spacer()
+                        Text(verbatim: "\(mins)분 · 스톱 \(stops)회").font(.caption.monospacedDigit())
+                        if mins >= g.minutes && stops >= g.stops {
+                            Button("완료") {
+                                reported = true
+                                onComplete?(true)
+                                dismiss()
+                            }
+                            .buttonStyle(.glassProminent)
+                            .controlSize(.small)
+                        }
                     }
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .glassEffect(.regular, in: .capsule)
+                    .padding(.horizontal, 12)
                 }
-                .padding(.horizontal, 14).padding(.vertical, 8)
-                .glassEffect(.regular, in: .capsule)
-                .padding(.horizontal, 12)
             }
             Spacer()
             HStack(alignment: .bottom) {
@@ -640,7 +683,13 @@ struct HighlightShortsFeedView: View {
 
     /// 엣징 스톱: 영상 멈춤 + 가림 + 역케겔 호흡 후 자동 재개
     private func edgingStop() {
-        guard coolLeft == nil else { coolLeft = nil; pool.resume(); return }
+        guard coolLeft == nil else {
+            coolTask?.cancel()
+            coolTask = nil
+            coolLeft = nil
+            pool.resume()
+            return
+        }
         stops += 1
         pool.pause()
         let baseTotal = (try? ctx.fetch(FetchDescriptor<TrainerSettings>()))?.first?.cooldownSec ?? 25
@@ -650,16 +699,20 @@ struct HighlightShortsFeedView: View {
         breathIn = true
         _ = HapticCoachEngine.shared.ensureRunning()
         TrainingCue.breath(4, inhale: true)
-        Task { @MainActor in
+        coolTask?.cancel()
+        coolTask = Task { @MainActor in
             var left = total
-            while left > 0, coolLeft != nil {
+            while left > 0, !Task.isCancelled, coolLeft != nil {
                 try? await Task.sleep(for: .seconds(1))
-                guard coolLeft != nil else { return }
+                guard !Task.isCancelled, coolLeft != nil else { return }
                 left -= 1
                 coolLeft = left
                 if (total - left) % 4 == 0 { breathIn.toggle(); TrainingCue.breath(4, inhale: breathIn) }
             }
-            if coolLeft != nil { coolLeft = nil; pool.resume() }
+            if !Task.isCancelled, coolLeft != nil {
+                coolLeft = nil
+                pool.resume()
+            }
         }
     }
 }

@@ -157,20 +157,20 @@ enum SoloChallengeDirector {
             cat = pick(cats)
         }
 
-        // 목표(비사정 엣징 / 마무리 허용)
+        // 목표(비사정 엣징 / 마무리 허용) — 상단 필터가 지정되면 잠금보다 우선
         let finishGoal: ChallengeFinishGoal
-        if let prev = previous, locks.isLocked(.goal) {
-            finishGoal = prev.finishGoal
-        } else {
-            switch c.goalFilter {
-            case .nonReleaseOnly: finishGoal = .nonRelease
-            case .withRelease: finishGoal = .releaseAllowed
-            case .all:
-                if cat == .sensoryReset || c.state == .energySave || c.state == .sensitivityReset {
-                    finishGoal = .nonRelease
-                } else {
-                    finishGoal = pick([.nonRelease, .nonRelease, .releaseAllowed])
-                }
+        switch c.goalFilter {
+        case .nonReleaseOnly:
+            finishGoal = .nonRelease
+        case .withRelease:
+            finishGoal = .releaseAllowed
+        case .all:
+            if let prev = previous, locks.isLocked(.goal) {
+                finishGoal = prev.finishGoal
+            } else if cat == .sensoryReset || c.state == .energySave || c.state == .sensitivityReset {
+                finishGoal = .nonRelease
+            } else {
+                finishGoal = pick([.nonRelease, .nonRelease, .releaseAllowed])
             }
         }
 
@@ -348,11 +348,12 @@ struct ChallengeCardView: View {
     @State private var locks = ChallengeLocks()
     /// 영상 OFF가 아닌 미션에서 보관함 영상을 같이 틀지
     @AppStorage("challenge.media") private var mediaRaw = ChallengeMedia.shuffle.rawValue
+    @AppStorage("challenge.autoLogLibido") private var autoLogLibido = true
     @State private var rolledMedia: ChallengeMedia = .random
 
     private var completedDays: [Date] { logs.filter(\.completed).map(\.date) }
     private var mediaChoice: ChallengeMedia { ChallengeMedia(rawValue: mediaRaw) ?? .shuffle }
-    private var videoAllowed: Bool { challenge.map { $0.category != .sensoryReset } == true && !media.isEmpty }
+    private var videoAllowed: Bool { challenge.map { $0.category == .rhythmControl } == true && !media.isEmpty }
     private var effectiveMedia: ChallengeMedia { mediaChoice == .shuffle ? rolledMedia : mediaChoice }
 
     var body: some View {
@@ -418,6 +419,10 @@ struct ChallengeCardView: View {
                     }
                 }
                 MicroCaption("매일 한 번 미션을 끝내면 연속 기록이 이어져요. 7일이 한 바퀴예요.")
+                Hairline()
+                ToggleRow(title: "비사정 완료 시 달력 자동 기록",
+                          caption: "비사정 엣징 챌린지를 완주하면 통합 활동 달력에 자동으로 1회 남겨요.",
+                          isOn: $autoLogLibido, tint: AppTheme.neonCyan)
             }
 
             if !logs.isEmpty {
@@ -447,7 +452,10 @@ struct ChallengeCardView: View {
         .fullScreenCover(item: Binding(get: { running.map(RunningChallenge.init) }, set: { if $0 == nil { running = nil } })) { r in
             runner(r.challenge)
         }
-        .onChange(of: goalFilter) { _, _ in reroll() }
+        .onChange(of: goalFilter) { _, f in
+            if f != .all && locks.isLocked(.goal) { locks.toggle(.goal) }
+            reroll()
+        }
         .onAppear { if challenge == nil { reroll() } }
     }
 
@@ -478,21 +486,22 @@ struct ChallengeCardView: View {
         var id: String { challenge.title }
     }
 
+    private func feedFilter(for c: SoloChallenge) -> HighlightFeedBuilder.FeedFilter {
+        switch c.videoSource {
+        case .heatmapPeaks: return .heatmapPeaks
+        case .topRated: return .topRated
+        case .staleClips: return c.tag.map { .tag($0) } ?? .staleClips
+        case .randomTag: return c.tag.map { .tag($0) } ?? .all
+        case .videoOff: return .all
+        }
+    }
+
     @ViewBuilder
     private func runner(_ c: SoloChallenge) -> some View {
         switch c.category {
         case .highlightMix:
-            let feedFilter: HighlightFeedBuilder.FeedFilter = {
-                switch c.videoSource {
-                case .heatmapPeaks: return .heatmapPeaks
-                case .topRated: return .topRated
-                case .staleClips: return c.tag.map { .tag($0) } ?? .staleClips
-                case .randomTag: return c.tag.map { .tag($0) } ?? .all
-                case .videoOff: return .all
-                }
-            }()
             HighlightShortsFeedView(
-                filter: feedFilter,
+                filter: feedFilter(for: c),
                 pacerPreset: c.preset,
                 goal: (c.minutes, c.stops),
                 baseRate: c.playbackRate,
@@ -501,7 +510,11 @@ struct ChallengeCardView: View {
         case .rhythmControl where videoAllowed && effectiveMedia != .off:
             videoRunner(c)
         case .rhythmControl, .sensoryReset:
-            RhythmPacerStandaloneView(preset: c.preset ?? .waveInterval, minutes: c.minutes) { done in finish(done) }
+            RhythmPacerStandaloneView(
+                preset: c.preset ?? .waveInterval,
+                minutes: c.minutes,
+                twistRule: c.twistRule
+            ) { done in finish(done) }
         }
     }
 
@@ -512,18 +525,18 @@ struct ChallengeCardView: View {
         switch effectiveMedia {
         case .feed where !highlights.isEmpty:
             HighlightShortsFeedView(
-                filter: c.videoSource == .heatmapPeaks ? .heatmapPeaks : .all,
+                filter: feedFilter(for: c),
                 pacerPreset: c.preset ?? .waveInterval,
                 goal: (c.minutes, c.stops),
                 baseRate: c.playbackRate,
                 twistRule: c.twistRule
             ) { done in finish(done) }
         case .highlight where !highlights.isEmpty:
-            ABLoopPlayerView(
-                mode: .reel(HighlightSource.weightedOrder(highlights)),
-                context: ctx,
+            HighlightShortsFeedView(
+                filter: feedFilter(for: c),
+                loopClip: false,
                 pacerPreset: c.preset ?? .waveInterval,
-                pacerMinutes: c.minutes,
+                goal: (c.minutes, c.stops),
                 baseRate: c.playbackRate,
                 twistRule: c.twistRule
             ) { done in finish(done) }
@@ -576,6 +589,9 @@ struct ChallengeCardView: View {
         currentLog?.completed = done
         try? ctx.save()
         if done {
+            if autoLogLibido, running?.finishGoal == .nonRelease {
+                LibidoQuickLog.record(type: .soloEdgingOnly, context: ctx)
+            }
             reroll()
         }
     }
