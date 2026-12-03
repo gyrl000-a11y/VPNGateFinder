@@ -87,7 +87,7 @@ struct TrainerDashboardView: View {
 
             if !trendPoints.isEmpty {
                 BentoCard(accent: AppTheme.neonCyan) {
-                    SectionHeaderRow("비사정 엣징 추이") {
+                    SectionHeaderRow(title: "비사정 엣징 추이") {
                         StatusPill(text: "최근 \(trendSummary.count)회", color: AppTheme.neonCyan)
                     }
                     HStack(spacing: 8) {
