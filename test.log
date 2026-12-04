@@ -1,0 +1,590 @@
+Command line invocation:
+    /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project DropFill.xcodeproj -scheme DropFill -destination id=6258D2C3-165A-44AB-BB24-00C7C434F5C8 -derivedDataPath simbuild "-only-testing:DropFillTests" -retry-tests-on-failure -test-iterations 3 -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 CODE_SIGNING_ALLOWED=NO
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+Retrying tests on failure. Running tests repeatedly up to 3 times.
+
+2026-12-04 07:46:55.921 xcodebuild[4858:18484] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-04 07:46:55.923 xcodebuild[4858:18484] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-04 07:50:18.143687+0000 DropFill[5537:22968] [availability] Failed to get or decode unavailable reasons
+2026-12-04 07:50:18.143991+0000 DropFill[5537:22968] [availability] Failed to get or decode unavailable reasons
+2026-12-04 07:50:18.144113+0000 DropFill[5537:22968] [availability] Failed to get or decode unavailable reasons
+2026-12-04 07:50:18.384887+0000 DropFill[5537:24913] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-04 07:50:18.467095+0000 DropFill[5537:22968] [XPCErrors] non-launching port is incompatible with service identifier "com.apple.PointerUI.pointeruid.default-service"
+2026-12-04 07:50:18.602633+0000 DropFill[5537:22968] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-04 07:50:19.106513+0000 DropFill[5537:24913] [AudioConverter]     AudioConverterOOP.cpp:1156  Failed to prepare AudioConverterService: -304
+2026-12-04 07:50:19.397468+0000 DropFill[5537:22968] [Process] GPU process (0x115134200) took 2.199873 seconds to launch
+2026-12-04 07:50:19.406066+0000 DropFill[5537:22968] [Process] WebContent process (0x1150ec0c0) took 2.494232 seconds to launch
+2026-12-04 07:50:19.647846+0000 DropFill[5537:22968] [Process] WebContent process (0x1150ec680) took 2.385681 seconds to launch
+2026-12-04 07:50:20.851321+0000 DropFill[5537:22968] [ResourceLoadStatistics] Failed to request storage access quirks from WebPrivacy.
+2026-12-04 07:50:20.851561+0000 DropFill[5537:22968] [ResourceLoadStatistics] Failed to request known fingerprinting scripts from WebPrivacy: Error Domain=WebPrivacyErrorDomain Code=1001 "List data not found" UserInfo={NSLocalizedDescription=List data not found}
+2026-12-04 07:50:20.851693+0000 DropFill[5537:22968] [ResourceLoadStatistics] Failed to request known fingerprinting scripts from WebPrivacy for consistent privacy quirks: Error Domain=WebPrivacyErrorDomain Code=1001 "List data not found" UserInfo={NSLocalizedDescription=List data not found}
+2026-12-04 07:50:20.851762+0000 DropFill[5537:22968] [ResourceLoadStatistics] Failed to request storage access user agent string quirks from WebPrivacy.
+2026-12-04 07:50:20.869612+0000 DropFill[5537:22968] [Process] Networking process (0x1151a8180) took 1.462249 seconds to launch
+2026-12-04 07:50:20.939829+0000 DropFill[5537:24923] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+2026-12-04 07:50:20.998381+0000 DropFill[5537:22968] [cfprefsd] WebContent[5948] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:50:20.998576+0000 DropFill[5537:22968] [cfprefsd] WebContent[5948] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:50:21.565187+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:50:21.565326+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:50:21.565412+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/.GlobalPreferences.plist due to No such file or directory
+2026-12-04 07:50:22.374708+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.Accessibility..plist due to No such file or directory
+2026-12-04 07:50:22.374972+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/.GlobalPreferences..plist due to No such file or directory
+2026-12-04 07:50:22.375077+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/.GlobalPreferences.plist due to No such file or directory
+2026-12-04 07:50:22.862175+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.Accessibility..plist due to No such file or directory
+2026-12-04 07:50:22.862420+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/.GlobalPreferences..plist due to No such file or directory
+2026-12-04 07:50:22.862521+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:23.762672+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:23.762852+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:25.097067+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:25.097219+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:25.097299+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:26.594578+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:26.594727+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.WebKit.WebContent..plist due to No such file or directory
+2026-12-04 07:50:26.594821+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:28.439410+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.WebKit.WebContent..plist due to No such file or directory
+2026-12-04 07:50:28.491626+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[5952] 0x10d068100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+Test Suite 'All tests' started at 2026-12-04 07:50:33.333.
+Test Suite 'DropFillTests.xctest' started at 2026-12-04 07:50:33.338.
+Test Suite 'BackupRhythmTests' started at 2026-12-04 07:50:33.338.
+Test Case '-[DropFillTests.BackupRhythmTests testChallengeDirector]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.BackupRhythmTests testChallengeDirector]' passed (0.008 seconds).
+Test Case '-[DropFillTests.BackupRhythmTests testEncryptFormatAndRoundTrip]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.BackupRhythmTests testEncryptFormatAndRoundTrip]' passed (0.017 seconds).
+Test Case '-[DropFillTests.BackupRhythmTests testPayloadRestoreOverwriteAndMerge]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.BackupRhythmTests testPayloadRestoreOverwriteAndMerge]' passed (1.052 seconds).
+Test Case '-[DropFillTests.BackupRhythmTests testRhythmCurves]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.BackupRhythmTests testRhythmCurves]' passed (0.002 seconds).
+Test Case '-[DropFillTests.BackupRhythmTests testWeightedOrderCoversAllWithoutRepeats]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.BackupRhythmTests testWeightedOrderCoversAllWithoutRepeats]' passed (0.001 seconds).
+Test Suite 'BackupRhythmTests' passed at 2026-12-04 07:50:34.425.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 1.081 (1.086) seconds
+Test Suite 'ClipStoreTests' started at 2026-12-04 07:50:34.425.
+Test Case '-[DropFillTests.ClipStoreTests testAddNewestFirstAndDedupe]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.ClipStoreTests testAddNewestFirstAndDedupe]' passed (0.057 seconds).
+Test Case '-[DropFillTests.ClipStoreTests testCaptureImageFromPasteboard]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.ClipStoreTests testCaptureImageFromPasteboard]' passed (0.263 seconds).
+Test Case '-[DropFillTests.ClipStoreTests testCaptureOnlyWhenPasteboardChanged]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.ClipStoreTests testCaptureOnlyWhenPasteboardChanged]' passed (0.143 seconds).
+Test Case '-[DropFillTests.ClipStoreTests testGroupCandidatesIncludeSideStoreTeamSuffix]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.ClipStoreTests testGroupCandidatesIncludeSideStoreTeamSuffix]' passed (0.001 seconds).
+Test Case '-[DropFillTests.ClipStoreTests testImageClipsSavedWithThumbnailAndDeduped]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.ClipStoreTests testImageClipsSavedWithThumbnailAndDeduped]' passed (0.094 seconds).
+Test Case '-[DropFillTests.ClipStoreTests testLimitKeepsPinned]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.ClipStoreTests testLimitKeepsPinned]' passed (0.503 seconds).
+Test Case '-[DropFillTests.ClipStoreTests testLongTextPreviewIsShort]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.ClipStoreTests testLongTextPreviewIsShort]' passed (0.005 seconds).
+Test Case '-[DropFillTests.ClipStoreTests testOldOrPartialDataStillDecodes]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.ClipStoreTests testOldOrPartialDataStillDecodes]' passed (0.001 seconds).
+Test Case '-[DropFillTests.ClipStoreTests testPersistsAcrossInstances]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.ClipStoreTests testPersistsAcrossInstances]' passed (0.012 seconds).
+Test Case '-[DropFillTests.ClipStoreTests testRemoveAndClearUnpinned]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.ClipStoreTests testRemoveAndClearUnpinned]' passed (0.047 seconds).
+Test Case '-[DropFillTests.ClipStoreTests testSkipsEmptyAndSensitive]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.ClipStoreTests testSkipsEmptyAndSensitive]' passed (0.042 seconds).
+Test Suite 'ClipStoreTests' passed at 2026-12-04 07:50:41.613.
+	 Executed 11 tests, with 0 failures (0 unexpected) in 1.166 (7.188) seconds
+Test Suite 'CycleCalculatorTests' started at 2026-12-04 07:50:41.615.
+Test Case '-[DropFillTests.CycleCalculatorTests testDayInfoUsesRecordedEndAndPredictsNextCycle]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.CycleCalculatorTests testDayInfoUsesRecordedEndAndPredictsNextCycle]' passed (0.015 seconds).
+Test Case '-[DropFillTests.CycleCalculatorTests testIrregularCyclesWidenFertileWindow]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.CycleCalculatorTests testIrregularCyclesWidenFertileWindow]' passed (1.134 seconds).
+Test Case '-[DropFillTests.CycleCalculatorTests testMidRangeConfidence]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.CycleCalculatorTests testMidRangeConfidence]' passed (0.001 seconds).
+Test Case '-[DropFillTests.CycleCalculatorTests testNotificationsArePlainAndRespectWithheld]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.CycleCalculatorTests testNotificationsArePlainAndRespectWithheld]' passed (0.016 seconds).
+Test Case '-[DropFillTests.CycleCalculatorTests testOutlierExcluded]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.CycleCalculatorTests testOutlierExcluded]' passed (0.001 seconds).
+Test Case '-[DropFillTests.CycleCalculatorTests testOverdueToday]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.CycleCalculatorTests testOverdueToday]' passed (0.701 seconds).
+Test Case '-[DropFillTests.CycleCalculatorTests testRegularCycles]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.CycleCalculatorTests testRegularCycles]' passed (0.002 seconds).
+Test Case '-[DropFillTests.CycleCalculatorTests testTooFewCyclesWithholdsSafeDays]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.CycleCalculatorTests testTooFewCyclesWithholdsSafeDays]' passed (0.002 seconds).
+Test Case '-[DropFillTests.CycleCalculatorTests testVeryIrregularIsWithheld]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.CycleCalculatorTests testVeryIrregularIsWithheld]' passed (0.004 seconds).
+Test Suite 'CycleCalculatorTests' passed at 2026-12-04 07:50:43.507.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 1.874 (1.892) seconds
+Test Suite 'DropFillTests' started at 2026-12-04 07:50:44.646.
+Test Case '-[DropFillTests.DropFillTests testCaptchaDetection]' started (Iteration 1 of 3).
+2026-12-04 07:50:45.376424+0000 DropFill[5537:22968] [cfprefsd] WebContent[6020] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:50:45.377020+0000 DropFill[5537:22968] [cfprefsd] WebContent[6020] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:50:45.377893+0000 DropFill[5537:22968] [cfprefsd] WebContent[6020] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/.GlobalPreferences.plist due to No such file or directory
+2026-12-04 07:50:45.580923+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.Accessibility..plist due to No such file or directory
+2026-12-04 07:50:45.581053+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/.GlobalPreferences..plist due to No such file or directory
+2026-12-04 07:50:45.581112+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:45.911774+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:45.911943+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:46.321230+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:46.321403+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.WebKit.WebContent..plist due to No such file or directory
+2026-12-04 07:50:46.393189+0000 DropFill[5537:24911] [User Defaults] Could not resolve UID for user "mobile".
+2026-12-04 07:50:46.445063+0000 DropFill[5537:22968] [ResourceLoadStatistics] Failed to request query parameters from WebPrivacy.
+2026-12-04 07:50:46.504489+0000 DropFill[5537:25048] [ResourceLoadStatistics] WebContent[6020] Unable to filter tracking query parameters (missing data)
+2026-12-04 07:50:46.537967+0000 DropFill[5532026-12-04 07:50:46.554806+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info from IPC
+7:25048] [ResourceLoadStatistics] WebContent[6020] Unable to hide query parameters from script (missing data)
+2026-12-04 07:50:46.570544+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info
+2026-12-04 07:50:46.577740+0000 DropFill[5537:22968] [ResourceLoadStatistics] Failed to request allowed query parameters from WebPrivacy.
+2026-12-04 07:50:46.799428+0000 DropFill[5537:25048] [ResourceLoadStatistics] WebContent[6020] Unable to hide query parameters from script (missing data)
+2026-12-04 07:50:46.803682+0000 DropFill[5537:25048] [ResourceLoadStatistics] WebContent[6020] Unable to filter tracking query parameters (missing data)
+2026-12-04 07:50:46.807170+0000 DropFill[5537:25048] [ResourceLoadStatistics] WebContent[6020] Unable to hide query parameters from script (missing data)
+2026-12-04 07:50:46.808120+0000 DropFill[5537:22968] [ResourceLoadStatistics] Failed to request query parameters from WebPrivacy.
+2026-12-04 07:50:47.652355+0000 DropFill[5537:22968] [ResourceLoadStatistics] Failed to request restricted opener domains from WebPrivacy
+2026-12-04 07:50:47.652575+0000 DropFill[5537:25048] [ResourceLoadStatistics] WebContent[6020] Unable to filter tracking query parameters (missing data)
+2026-12-04 07:50:47.653557+0000 DropFill[5537:25048] [ResourceLoadStatistics] WebContent[6020] Unable to filter tracking query parameters (missing data)
+2026-12-04 07:50:47.656787+0000 DropFill[5537:22968] [ResourceLoadStatistics] Failed to request query parameters from WebPrivacy.
+2026-12-04 07:50:47.679705+0000 DropFill[5537:25048] [ResourceLoadStatistics] WebContent[6020] Unable to filter tracking query parameters (missing data)
+2026-12-04 07:50:47.686607+0000 DropFill[5537:25048] [ResourceLoadStatistics] WebContent[6020] Unable to hide query parameters from script (missing data)
+2026-12-04 07:50:47.687588+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info from IPC
+2026-12-04 07:50:47.687663+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info
+2026-12-04 07:50:48.244407+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[5948] 0x10d068100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+Test Case '-[DropFillTests.DropFillTests testCaptchaDetection]' passed (3.777 seconds).
+Test Case '-[DropFillTests.DropFillTests testCardFrameHost]' started (Iteration 1 of 3).
+2026-12-04 07:50:48.428169+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[6020] 0x10d068100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+2026-12-04 07:50:48.433289+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[6020] 0x10d068100 - [sessionID=1] WebProcess::markAllLayersVolatile: Failed to mark layers as volatile for webPageID=39
+2026-12-04 07:50:48.506100+0000 DropFill[5537:25525] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 6020 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 6020 does not exist}>
+2026-12-04 07:50:48.681657+0000 DropFill[5537:25525] [ProcessSuspension] 0x1151409c0 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=6020, error: (null)
+2026-12-04 07:50:49.971540+0000 DropFill[5537:22968] [Process] WebContent process (0x1150ed200) took 1.533573 seconds to launch
+2026-12-04 07:50:49.991613+0000 DropFill[5537:22968] [cfprefsd] WebContent[6031] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:50:49.991767+0000 DropFill[5537:22968] [cfprefsd] WebContent[6031] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:50:50.048987+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/.GlobalPreferences.plist due to No such file or directory
+2026-12-04 07:50:50.049144+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.Accessibility..plist due to No such file or directory
+2026-12-04 07:50:50.049214+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/.GlobalPreferences..plist due to No such file or directory
+2026-12-04 07:50:50.049295+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:50.293944+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:50.294100+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:50.377983+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:50.378113+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.WebKit.WebContent..plist due to No such file or directory
+2026-12-04 07:50:50.390379+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info from IPC
+2026-12-04 07:50:50.390634+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info
+2026-12-04 07:50:50.390773+0000 DropFill[5537:25048] [ResourceLoadStatistics] WebContent[6031] UnableTest Case '-[DropFillTests.DropFillTests testCardFrameHost]' passed (2.222 seconds).
+ to hide query parameters from script (missing data)
+2026-12-04 07:50:50.793188+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[6031] 0x10f068100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+Test Case '-[DropFillTests.DropFillTests testCartAgreeThenCheckout]' started (Iteration 1 of 3).
+2026-12-04 07:50:50.799202+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[6031] 0x10f068100 - [sessionID=1] WebProcess::markAllLayersVolatile: Failed to mark layers as volatile for webPageID=229
+/Users/runner/work/VPNGateFinder/VPNGateFinder/DropFillTests/DropFillTests.swift:326: -[DropFillTests.DropFillTests testCartAgreeThenCheckout] : Test skipped - iOS 27 시뮬레이터 WebKit 멈춤 — js/test.js 8b가 같은 흐름을 검사
+Test Case '-[DropFillTests.DropFillTests testCartAgreeThenCheckout]' skipped (0.020 seconds).
+Test Case '-[DropFillTests.DropFillTests testCheckoutAutofillStopsBeforePay]' started (Iteration 1 of 3).
+2026-12-04 07:50:51.066592+0000 DropFill[5537:24911] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 6031 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 6031 does not exist}>
+2026-12-04 07:50:51.067515+0000 DropFill[5537:24911] [ProcessSuspension] 0x115140600 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=6031, error: (null)
+2026-12-04 07:50:51.979034+0000 DropFill[5537:22968] [cfprefsd] WebContent[6037] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:50:51.979425+0000 DropFill[5537:22968] [cfprefsd] WebContent[6037] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:50:51.979551+0000 DropFill[5537:22968] [cfprefsd] WebContent[6037] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/.GlobalPreferences.plist due to No such file or directory
+2026-12-04 07:50:52.381241+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.Accessibility..plist due to No such file or directory
+2026-12-04 07:50:52.381388+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/.GlobalPreferences..plist due to No such file or directory
+2026-12-04 07:50:52.381450+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:52.712179+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:52.712429+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:52.794028+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:50:52.794133+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.WebKit.WebContent..plist due to No such file or directory
+2026-12-04 07:50:52.812635+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info from IPC
+2026-12-04 07:50:52.813991+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info
+2026-12-04 07:50:53.165180+0000 DropFill[5537:25048] [cfprefsd] WebContent[6037] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/We
+2026-12-04 07:51:18.492854+0000 DropFill[5537:22968] [general] Failed to terminate process: Error Domain=com.apple.extensionKit.errorDomain Code=18 "(null)" UserInfo={NSUnderlyingError=0x13f50b9f0 {Error Domain=RBSRequestErrorDomain Code=3 "No such process found" UserInfo={NSLocalizedFailureReason=No such process found}}}
+2026-12-04 07:51:21.067422+0000 DropFill[5537:22968] [general] Failed to terminate process: Error Domain=com.apple.extensionKit.errorDomain Code=18 "(null)" UserInfo={NSUnderlyingError=0x13f50be70 {Error Domain=RBSRequestErrorDomain Code=3 "No such process found" UserInfo={NSLocalizedFailureReason=No such process found}}}
+/Users/runner/work/VPNGateFinder/VPNGateFinder/DropFillTests/DropFillTests.swift:126: error: -[DropFillTests.DropFillTests testCheckoutAutofillStopsBeforePay] : XCTAssertTrue failed - address2 not filled
+Test Case '-[DropFillTests.DropFillTests testCheckoutAutofillStopsBeforePay]' failed (139.974 seconds).
+Test Case '-[DropFillTests.DropFillTests testCheckoutAutofillStopsBeforePay]' started (Iteration 2 of 3).
+2026-12-04 07:53:11.103569+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[6037] 0x10d068100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+2026-12-04 07:53:11.108238+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[6037] 0x10d068100 - [sessionID=1] WebProcess::markAllLayersVolatile: Failed to mark layers as volatile for webPageID=278
+2026-12-04 07:53:13.850010+0000 DropFill[5537:22968] [Process] WebContent process (0x1150ed200) took 2.739249 seconds to launch
+2026-12-04 07:53:13.986701+0000 DropFill[5537:22968] [cfprefsd] WebContent[11117] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:13.986892+0000 DropFill[5537:22968] [cfprefsd] WebContent[11117] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:13.988349+0000 DropFill[5537:22968] [cfprefsd] WebContent[11117] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/.GlobalPreferences.plist due to No such file or directory
+2026-12-04 07:53:13.989012+0000 DropFill[5537:22968] [cfprefsd] WebContent[11117] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.Accessibility..plist due to No such file or directory
+2026-12-04 07:53:13.989170+0000 DropFill[5537:22968] [cfprefsd] WebContent[11117] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/.GlobalPreferences..plist due to No such file or directory
+2026-12-04 07:53:13.999342+0000 DropFill[5537:22968] [cfprefsd] WebContent[11117] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:13.999741+0000 DropFill[5537:22968] [cfprefsd] WebContent[11117] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:14.000105+0000 DropFill[5537:22968] [cfprefsd] WebContent[11117] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:14.000466+0000 DropFill[5537:22968] [cfprefsd] WebContent[11117] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:14.000634+0000 DropFill[5537:22968] [cfprefsd] WebContent[11117] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.WebKit.WebContent..plist due to No such file or directory
+2026-12-04 07:53:14.835446+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info from IPC
+2026-12-04 07:53:14.835701+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info
+2026-12-04 07:53:15.486232+0000 DropFill[5537:25048] [cfprefsd] WebContent[11117] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/We
+Test Case '-[DropFillTests.DropFillTests testCheckoutAutofillStopsBeforePay]' passed (7.374 seconds).
+Test Case '-[DropFillTests.DropFillTests testContinueButtonClicked]' started (Iteration 1 of 3).
+2026-12-04 07:53:18.393697+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11117] 0x111068100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+2026-12-04 07:53:18.394164+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11117] 0x111068100 - [sessionID=1] WebProcess::markAllLayersVolatile: Failed to mark layers as volatile for webPageID=355
+2026-12-04 07:53:18.436365+0000 DropFill[5537:24914] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 11117 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 11117 does not exist}>
+2026-12-04 07:53:18.450021+0000 DropFill[5537:24914] [ProcessSuspension] 0x115140780 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=11117, error: (null)
+2026-12-04 07:53:20.047039+0000 DropFill[5537:22968] [Process] WebContent process (0x1150ecc40) took 1.647146 seconds to launch
+2026-12-04 07:53:20.082958+0000 DropFill[5537:22968] [cfprefsd] WebContent[11315] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:20.083197+0000 DropFill[5537:22968] [cfprefsd] WebContent[11315] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:20.098677+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/.GlobalPreferences.plist due to No such file or directory
+2026-12-04 07:53:20.098905+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.Accessibility..plist due to No such file or directory
+2026-12-04 07:53:20.099044+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/.GlobalPreferences..plist due to No such file or directory
+2026-12-04 07:53:20.099122+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:20.099521+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:20.099593+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:20.100218+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:20.100473+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.WebKit.WebContent..plist due to No such file or directory
+2026-12-04 07:53:20.186249+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info from IPC
+2026-12-04 07:53:20.186649+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info
+Test Case '-[DropFillTests.DropFillTests testContinueButtonClicked]' passed (2.827 seconds).
+Test Case '-[DropFillTests.DropFillTests testDiagnostics]' started (Iteration 1 of 3).
+2026-12-04 07:53:21.229244+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11315] 0x10d068100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+2026-12-04 07:53:21.230696+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11315] 0x10d068100 - [sessionID=1] WebProcess::markAllLayersVolatile: Failed to mark layers as volatile for webPageID=432
+2026-12-04 07:53:21.572486+0000 DropFill[5537:25532] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 11315 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 11315 does not exist}>
+2026-12-04 07:53:21.579988+0000 DropFill[5537:25532] [ProcessSuspension] 0x115140900 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=11315, error: (null)
+2026-12-04 07:53:22.457851+0000 DropFill[5537:22968] [Process] WebContent process (0x1150ed200) took 1.203636 seconds to launch
+2026-12-04 07:53:22.482026+0000 DropFill[5537:22968] [cfprefsd] WebContent[11320] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:22.482469+0000 DropFill[5537:22968] [cfprefsd] WebContent[11320] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:22.483292+0000 DropFill[5537:22968] [cfprefsd] WebContent[11320] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/.GlobalPreferences.plist due to No such file or directory
+2026-12-04 07:53:22.484138+0000 DropFill[5537:22968] [cfprefsd] WebContent[11320] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.Accessibility..plist due to No such file or directory
+2026-12-04 07:53:22.484344+0000 DropFill[5537:22968] [cfprefsd] WebContent[11320] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/.GlobalPreferences..plist due to No such file or directory
+2026-12-04 07:53:22.485825+0000 DropFill[5537:22968] [cfprefsd] WebContent[11320] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:22.485968+0000 DropFill[5537:22968] [cfprefsd] WebContent[11320] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:22.486093+0000 DropFill[5537:22968] [cfprefsd] WebContent[11320] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:22.486274+0000 DropFill[5537:22968] [cfprefsd] WebContent[11320] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:22.486367+0000 DropFill[5537:22968] [cfprefsd] WebContent[11320] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.WebKit.WebContent..plist due to No such file or directory
+2026-12-04 07:53:22.559520+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info from IPC
+2026-12-04 07:53:22.559867+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info
+Test Case '-[DropFillTests.DropFillTests testDiagnostics]' passed (3.261 seconds).
+Test Case '-[DropFillTests.DropFillTests testEnglishProvinceSelect]' started (Iteration 1 of 3).
+2026-12-04 07:53:24.508945+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11320] 0x111068100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+2026-12-04 07:53:24.574754+0000 DropFill[5537:39309] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 11320 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 11320 does not exist}>
+2026-12-04 07:53:24.575263+0000 DropFill[5537:39309] [ProcessSuspension] 0x115140840 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=11320, error: (null)
+2026-12-04 07:53:25.867819+0000 DropFill[5537:22968] [Process] WebContent process (0x1150ecc40) took 1.363000 seconds to launch
+2026-12-04 07:53:25.918390+0000 DropFill[5537:22968] [cfprefsd] WebContent[11327] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:25.918719+0000 DropFill[5537:22968] [cfprefsd] WebContent[11327] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:25.919715+0000 DropFill[5537:22968] [cfprefsd] WebContent[11327] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/.GlobalPreferences.plist due to No such file or directory
+2026-12-04 07:53:25.952094+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.Accessibility..plist due to No such file or directory
+2026-12-04 07:53:25.952213+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/.GlobalPreferences..plist due to No such file or directory
+2026-12-04 07:53:25.952290+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:25.958154+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:25.958370+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:25.961150+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:25.961262+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.WebKit.WebContent..plist due to No such file or directory
+2026-12-04 07:53:26.046580+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info from IPC
+2026-12-04 07:53:26.046775+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info
+2026-12-04 07:53:26.151123+0000 DropFill[5537:25048] [cfprefsd] WebContent[11327] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/We
+Test Case '-[DropFillTests.DropFillTests testEnglishProvinceSelect]' passed (1.842 seconds).
+Test Case '-[DropFillTests.DropFillTests testHostRules]' started (Iteration 1 of 3).
+2026-12-04 07:53:26.328729+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11327] 0x10f068100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+2026-12-04 07:53:26.335097+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11327] 0x10f068100 - [sessionID=1] WebProcess::markAllLayersVolatile: Failed to mark layers as volatile for webPageID=537
+Test Case '-[DropFillTests.DropFillTests testHostRules]' passed (0.023 seconds).
+Test Case '-[DropFillTests.DropFillTests testIdentityFields]' started (Iteration 1 of 3).
+2026-12-04 07:53:26.349477+0000 DropFill[5537:24924] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 11327 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 11327 does not exist}>
+2026-12-04 07:53:26.407893+0000 DropFill[5537:24924] [ProcessSuspension] 0x115140480 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=11327, error: (null)
+2026-12-04 07:53:27.219093+0000 DropFill[5537:22968] [cfprefsd] WebContent[11333] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:27.219269+0000 DropFill[5537:22968] [cfprefsd] WebContent[11333] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:27.219589+0000 DropFill[5537:22968] [cfprefsd] WebContent[11333] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/.GlobalPreferences.plist due to No such file or directory
+2026-12-04 07:53:27.260131+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.Accessibility..plist due to No such file or directory
+2026-12-04 07:53:27.260216+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/.GlobalPreferences..plist due to No such file or directory
+2026-12-04 07:53:27.260273+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:27.337578+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:27.337694+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:27.339952+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:27.340039+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.WebKit.WebContent..plist due to No such file or directory
+2026-12-04 07:53:27.345530+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info from IPC
+2026-12-04 07:53:27.345696+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info
+2026-12-04 07:53:27.391176+0000 DropFill[5537:25048] [cfprefsd] WebContent[11333] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/We
+Test Case '-[DropFillTests.DropFillTests testIdentityFields]' passed (1.263 seconds).
+Test Case '-[DropFillTests.DropFillTests testOldCardStillDecodes]' started (Iteration 1 of 3).
+2026-12-04 07:53:27.615472+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11333] 0x10f068100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+Test Case '-[DropFillTests.DropFillTests testOldCardStillDecodes]' passed (0.008 seconds).
+Test Case '-[DropFillTests.DropFillTests testOldProfileStillDecodes]' started (Iteration 1 of 3).
+2026-12-04 07:53:27.618642+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11333] 0x10f068100 - [sessionID=1] WebProcess::markAllLayersVolatile: Failed to mark layers as volatile for webPageID=612
+Test Case '-[DropFillTests.DropFillTests testOldProfileStillDecodes]' passed (0.003 seconds).
+Test Case '-[DropFillTests.DropFillTests testPalaceGetsKoreanAddress]' started (Iteration 1 of 3).
+2026-12-04 07:53:27.679828+0000 DropFill[5537:25532] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 11333 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 11333 does not exist}>
+2026-12-04 07:53:27.681240+0000 DropFill[5537:25532] [ProcessSuspension] 0x1151409c0 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=11333, error: (null)
+2026-12-04 07:53:28.642372+0000 DropFill[5537:22968] [cfprefsd] WebContent[11337] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:28.642630+0000 DropFill[5537:22968] [cfprefsd] WebContent[11337] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:28.642792+0000 DropFill[5537:22968] [cfprefsd] WebContent[11337] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/.GlobalPreferences.plist due to No such file or directory
+2026-12-04 07:53:28.656978+0000 DropFill[5537:22968] [cfprefsd] WebContent[11337] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.Accessibility..plist due to No such file or directory
+2026-12-04 07:53:28.657093+0000 DropFill[5537:22968] [cfprefsd] WebContent[11337] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/.GlobalPreferences..plist due to No such file or directory
+2026-12-04 07:53:28.657181+0000 DropFill[5537:22968] [cfprefsd] WebContent[11337] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:28.659048+0000 DropFill[5537:22968] [cfprefsd] WebContent[11337] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:28.659144+0000 DropFill[5537:22968] [cfprefsd] WebContent[11337] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:28.741633+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:28.741785+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.WebKit.WebContent..plist due to No such file or directory
+2026-12-04 07:53:28.757949+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info from IPC
+2026-12-04 07:53:28.758874+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info
+Test Case '-[DropFillTests.DropFillTests testPalaceGetsKoreanAddress]' passed (2.722 seconds).
+Test Case '-[DropFillTests.DropFillTests testQueueDetectionAndPass]' started (Iteration 1 of 3).
+2026-12-04 07:53:30.354287+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11337] 0x111068100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+2026-12-04 07:53:30.356182+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11337] 0x111068100 - [sessionID=1] WebProcess::markAllLayersVolatile: Failed to mark layers as volatile for webPageID=687
+2026-12-04 07:53:30.466909+0000 DropFill[5537:39373] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 11337 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 11337 does not exist}>
+2026-12-04 07:53:30.467842+0000 DropFill[5537:39373] [ProcessSuspension] 0x115140b40 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=11337, error: (null)
+2026-12-04 07:53:31.484240+0000 DropFill[5537:22968] [Process] WebContent process (0x1150ed200) took 1.108933 seconds to launch
+2026-12-04 07:53:31.541156+0000 DropFill[5537:22968] [cfprefsd] WebContent[11348] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:31.541281+0000 DropFill[5537:22968] [cfprefsd] WebContent[11348] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:31.541496+0000 DropFill[5537:22968] [cfprefsd] WebContent[11348] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/.GlobalPreferences.plist due to No such file or directory
+2026-12-04 07:53:31.577526+0000 DropFill[5537:22968] [cfprefsd] WebContent[11348] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.Accessibility..plist due to No such file or directory
+2026-12-04 07:53:31.577835+0000 DropFill[5537:22968] [cfprefsd] WebContent[11348] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/.GlobalPreferences..plist due to No such file or directory
+2026-12-04 07:53:31.578094+0000 DropFill[5537:22968] [cfprefsd] WebContent[11348] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:31.765041+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:31.765192+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:31.765680+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:31.765783+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.WebKit.WebContent..plist due to No such file or directory
+2026-12-04 07:53:31.780738+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info from IPC
+2026-12-04 07:53:31.781215+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info
+2026-12-04 07:53:31.935156+0000 DropFill[5537:25048] [cfprefsd] WebContent[11348] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/We
+2026-12-04 07:53:32.080105+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info from IPC
+2026-12-04 07:53:32.080616+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info
+Test Case '-[DropFillTests.DropFillTests testQueueDetectionAndPass]' passed (3.074 seconds).
+Test Case '-[DropFillTests.DropFillTests testRomanizer]' started (Iteration 1 of 3).
+2026-12-04 07:53:33.427705+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11348] 0x10f068100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+2026-12-04 07:53:33.430939+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11348] 0x10f068100 - [sessionID=1] WebProcess::markAllLayersVolatile: Failed to mark layers as volatile for webPageID=763
+Test Case '-[DropFillTests.DropFillTests testRomanizer]' passed (0.012 seconds).
+Test Case '-[DropFillTests.DropFillTests testSupremeCheckoutOptions]' started (Iteration 1 of 3).
+2026-12-04 07:53:33.453181+0000 DropFill[5537:39373] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 11348 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 11348 does not exist}>
+2026-12-04 07:53:33.453385+0000 DropFill[5537:39373] [ProcessSuspension] 0x115140a80 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=11348, error: (null)
+2026-12-04 07:53:35.041112+0000 DropFill[5537:22968] [Process] WebContent process (0x1150ecc40) took 1.576321 seconds to launch
+2026-12-04 07:53:35.089117+0000 DropFill[5537:22968] [cfprefsd] WebContent[11353] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:35.089844+0000 DropFill[5537:22968] [cfprefsd] WebContent[11353] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:35.091277+0000 DropFill[5537:22968] [cfprefsd] WebContent[11353] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/.GlobalPreferences.plist due to No such file or directory
+2026-12-04 07:53:35.092667+0000 DropFill[5537:22968] [cfprefsd] WebContent[11353] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.Accessibility..plist due to No such file or directory
+2026-12-04 07:53:35.093063+0000 DropFill[5537:22968] [cfprefsd] WebContent[11353] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/.GlobalPreferences..plist due to No such file or directory
+2026-12-04 07:53:35.094843+0000 DropFill[5537:22968] [cfprefsd] WebContent[11353] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:35.095213+0000 DropFill[5537:22968] [cfprefsd] WebContent[11353] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:35.095329+0000 DropFill[5537:22968] [cfprefsd] WebContent[11353] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:35.099019+0000 DropFill[5537:22968] [cfprefsd] WebContent[11353] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:35.099492+0000 DropFill[5537:22968] [cfprefsd] WebContent[11353] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.WebKit.WebContent..plist due to No such file or directory
+2026-12-04 07:53:35.199573+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info from IPC
+2026-12-04 07:53:35.199992+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info
+2026-12-04 07:53:35.463398+0000 DropFill[5537:25048] [cfprefsd] WebContent[11353] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/We
+Test Case '-[DropFillTests.DropFillTests testSupremeCheckoutOptions]' passed (4.100 seconds).
+Test Case '-[DropFillTests.DropFillTests testSupremeGetsEnglishAddress]' started (Iteration 1 of 3).
+2026-12-04 07:53:37.545180+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11353] 0x10f068100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+2026-12-04 07:53:37.546701+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11353] 0x10f068100 - [sessionID=1] WebProcess::markAllLayersVolatile: Failed to mark layers as volatile for webPageID=897
+2026-12-04 07:53:38.659042+0000 DropFill[5537:22968] [Process] WebContent process (0x1150ed200) took 1.097157 seconds to launch
+2026-12-04 07:53:38.697590+0000 DropFill[5537:22968] [cfprefsd] WebContent[11500] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:38.698011+0000 DropFill[5537:22968] [cfprefsd] WebContent[11500] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:38.707887+0000 DropFill[5537:22968] [cfprefsd] WebContent[11500] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/.GlobalPreferences.plist due to No such file or directory
+2026-12-04 07:53:38.707997+0000 DropFill[5537:22968] [cfprefsd] WebContent[11500] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.Accessibility..plist due to No such file or directory
+2026-12-04 07:53:38.708065+0000 DropFill[5537:22968] [cfprefsd] WebContent[11500] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/.GlobalPreferences..plist due to No such file or directory
+2026-12-04 07:53:38.711367+0000 DropFill[5537:22968] [cfprefsd] WebContent[11500] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:38.711456+0000 DropFill[5537:22968] [cfprefsd] WebContent[11500] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:38.711521+0000 DropFill[5537:22968] [cfprefsd] WebContent[11500] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:38.712749+0000 DropFill[5537:22968] [cfprefsd] WebContent[11500] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:38.712830+0000 DropFill[5537:22968] [cfprefsd] WebContent[11500] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.WebKit.WebContent..plist due to No such file or directory
+2026-12-04 07:53:38.803602+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info from IPC
+2026-12-04 07:53:38.803842+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info
+2026-12-04 07:53:38.866352+0000 DropFill[5537:25048] [cfprefsd] WebContent[11500] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/We
+Test Case '-[DropFillTests.DropFillTests testSupremeGetsEnglishAddress]' passed (1.796 seconds).
+Test Case '-[DropFillTests.DropFillTests testUnknownHostNotFilled]' started (Iteration 1 of 3).
+2026-12-04 07:53:39.339585+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11500] 0x10d068100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+2026-12-04 07:53:39.341210+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11500] 0x10d068100 - [sessionID=1] WebProcess::markAllLayersVolatile: Failed to mark layers as volatile for webPageID=976
+2026-12-04 07:53:39.388965+0000 DropFill[5537:39309] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 11500 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 11500 does not exist}>
+2026-12-04 07:53:39.389958+0000 DropFill[5537:39309] [ProcessSuspension] 0x115140d80 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=11500, error: (null)
+2026-12-04 07:53:40.211399+0000 DropFill[5537:22968] [cfprefsd] WebContent[11577] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:40.211629+0000 DropFill[5537:22968] [cfprefsd] WebContent[11577] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.Accessibility.plist due to No such file or directory
+2026-12-04 07:53:40.211757+0000 DropFill[5537:22968] [cfprefsd] WebContent[11577] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/.GlobalPreferences.plist due to No such file or directory
+2026-12-04 07:53:40.222692+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.Accessibility..plist due to No such file or directory
+2026-12-04 07:53:40.222789+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/.GlobalPreferences..plist due to No such file or directory
+2026-12-04 07:53:40.222854+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/mobile/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:40.226762+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.NIugYZ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/Library/Managed Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:40.226880+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:40.229033+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/com.apple.WebKit.WebContent.plist due to No such file or directory
+2026-12-04 07:53:40.229326+0000 DropFill[5537:22968] [cfprefsd] WebContent[0] Couldn't open /Users/runner/Library/Developer/CoreSimulator/Devices/6258D2C3-165A-44AB-BB24-00C7C434F5C8/data/Library/Preferences/ByHost/com.apple.WebKit.WebContent..plist due to No such file or directory
+2026-12-04 07:53:40.273472+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info from IPC
+2026-12-04 07:53:40.273766+0000 DropFill[5537:22968] [Network] Unexpectedly missing certificate info
+2026-12-04 07:53:42.244476+0000 DropFill[5537:22968] [general] Failed to terminate process: Error Domain=com.apple.extensionKit.errorDomain Code=18 "(null)" UserInfo={NSUnderlyingError=0x13f454930 {Error Domain=RBSRequestErrorDomain Code=3 "No such process found" UserInfo={NSLocalizedFailureReason=No such process found}}}
+Test Case '-[DropFillTests.DropFillTests testUnknownHostNotFilled]' passed (3.070 seconds).
+Test Suite 'DropFillTests' failed at 2026-12-04 07:53:42.406.
+	 Executed 18 tests, with 1 test skipped and 1 failure (0 unexpected) in 177.368 (177.759) seconds
+Test Suite 'MediaVaultTests' started at 2026-12-04 07:53:42.408.
+2026-12-04 07:53:42.409358+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11577] 0x10f068100 - [sessionID=1] WebProcess::updateFreezerStatus: isFreezable=1, error=-1
+Test Case '-[DropFillTests.MediaVaultTests testBundledAdblockRulesCompile]' started (Iteration 1 of 3).
+2026-12-04 07:53:42.410833+0000 DropFill[5537:25048] [ProcessSuspension] WebContent[11577] 0x10f068100 - [sessionID=1] WebProcess::markAllLayersVolatile: Failed to mark layers as volatile for webPageID=1052
+2026-12-04 07:53:42.431105+0000 DropFill[5537:39309] [assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 11577 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 11577 does not exist}>
+2026-12-04 07:53:42.442524+0000 DropFill[5537:39309] [ProcessSuspension] 0x115140600 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=11577, error: (null)
+Test Case '-[DropFillTests.MediaVaultTests testBundledAdblockRulesCompile]' passed (0.133 seconds).
+Test Case '-[DropFillTests.MediaVaultTests testHeatmapRecordAndPeaks]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.MediaVaultTests testHeatmapRecordAndPeaks]' passed (0.002 seconds).
+Test Case '-[DropFillTests.MediaVaultTests testPeakRangesMergeOverlaps]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.MediaVaultTests testPeakRangesMergeOverlaps]' passed (0.001 seconds).
+Test Case '-[DropFillTests.MediaVaultTests testShufflerWeightAndRecentExclusion]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.MediaVaultTests testShufflerWeightAndRecentExclusion]' passed (0.013 seconds).
+Test Case '-[DropFillTests.MediaVaultTests testSiteExportDecodesPartialJSON]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.MediaVaultTests testSiteExportDecodesPartialJSON]' passed (0.004 seconds).
+Test Case '-[DropFillTests.MediaVaultTests testSiteURLNormalize]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.MediaVaultTests testSiteURLNormalize]' passed (0.001 seconds).
+Test Case '-[DropFillTests.MediaVaultTests testVPNHelpers]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.MediaVaultTests testVPNHelpers]' passed (0.001 seconds).
+Test Suite 'MediaVaultTests' passed at 2026-12-04 07:53:42.606.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.155 (0.197) seconds
+Test Suite 'TrainerLibidoTests' started at 2026-12-04 07:53:42.606.
+Test Case '-[DropFillTests.TrainerLibidoTests testCustomTargetDateWithoutCycleData]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.TrainerLibidoTests testCustomTargetDateWithoutCycleData]' passed (0.004 seconds).
+Test Case '-[DropFillTests.TrainerLibidoTests testEdgingStageAdvance]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.TrainerLibidoTests testEdgingStageAdvance]' passed (0.005 seconds).
+Test Case '-[DropFillTests.TrainerLibidoTests testEnergySaveBeforeLowRiskThenPeak]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.TrainerLibidoTests testEnergySaveBeforeLowRiskThenPeak]' passed (0.004 seconds).
+Test Case '-[DropFillTests.TrainerLibidoTests testFreeWindowDuringPeriodAndFarFromLowRisk]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.TrainerLibidoTests testFreeWindowDuringPeriodAndFarFromLowRisk]' passed (0.001 seconds).
+Test Case '-[DropFillTests.TrainerLibidoTests testOptimalSaveNeedsFiveSamplesAndPicksBestBuckets]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.TrainerLibidoTests testOptimalSaveNeedsFiveSamplesAndPicksBestBuckets]' passed (0.002 seconds).
+Test Case '-[DropFillTests.TrainerLibidoTests testPartnerReleaseResetsSaveAndStartsRecovery]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.TrainerLibidoTests testPartnerReleaseResetsSaveAndStartsRecovery]' passed (0.001 seconds).
+Test Case '-[DropFillTests.TrainerLibidoTests testPlanEndsWithMandatoryReverseCooldown]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.TrainerLibidoTests testPlanEndsWithMandatoryReverseCooldown]' passed (0.001 seconds).
+Test Case '-[DropFillTests.TrainerLibidoTests testSensitivityResetOnHighFrequencyOrDecliningScores]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.TrainerLibidoTests testSensitivityResetOnHighFrequencyOrDecliningScores]' passed (0.001 seconds).
+Test Case '-[DropFillTests.TrainerLibidoTests testWeekLevelsMatchProgramTable]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.TrainerLibidoTests testWeekLevelsMatchProgramTable]' passed (0.002 seconds).
+Test Suite 'TrainerLibidoTests' passed at 2026-12-04 07:53:42.667.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.021 (0.061) seconds
+Test Suite 'V32Tests' started at 2026-12-04 07:53:42.671.
+Test Case '-[DropFillTests.V32Tests testCountdownFormat]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V32Tests testCountdownFormat]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V32Tests testHoverTuningClampsAndApplies]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V32Tests testHoverTuningClampsAndApplies]' passed (0.005 seconds).
+Test Case '-[DropFillTests.V32Tests testNextDropAndPhase]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V32Tests testNextDropAndPhase]' passed (0.008 seconds).
+Test Case '-[DropFillTests.V32Tests testParseHTTPDate]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V32Tests testParseHTTPDate]' passed (0.004 seconds).
+Test Case '-[DropFillTests.V32Tests testServerOffsetFallsBackWhenServersDisagree]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V32Tests testServerOffsetFallsBackWhenServersDisagree]' passed (0.012 seconds).
+Test Case '-[DropFillTests.V32Tests testServerOffsetNarrowsWithSamples]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V32Tests testServerOffsetNarrowsWithSamples]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V32Tests testShorterHoldFiresSooner]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V32Tests testShorterHoldFiresSooner]' passed (0.002 seconds).
+Test Case '-[DropFillTests.V32Tests testSpeakerGuardRoute]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V32Tests testSpeakerGuardRoute]' passed (0.008 seconds).
+Test Suite 'V32Tests' passed at 2026-12-04 07:53:42.716.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.040 (0.045) seconds
+Test Suite 'V33Tests' started at 2026-12-04 07:53:42.723.
+Test Case '-[DropFillTests.V33Tests testDisplayFollowsRealStatus]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V33Tests testDisplayFollowsRealStatus]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V33Tests testExternalStopDropsIntent]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V33Tests testExternalStopDropsIntent]' passed (0.002 seconds).
+Test Case '-[DropFillTests.V33Tests testKickOnlyWhenReadyAndNotPlaying]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V33Tests testKickOnlyWhenReadyAndNotPlaying]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V33Tests testPlayerActuallyStartsOnOpen]' started (Iteration 1 of 3).
+2026-12-04 07:53:43.349014+0000 DropFill[5537:39491] [] (Fig) signalled err=-12900 at <>:2705
+2026-12-04 07:53:43.448109+0000 DropFill[5537:39491] [] (Fig) signalled err=-12900 at <>:2705
+2026-12-04 07:53:44.308708+0000 DropFill[5537:22968] [plugin] AddInstanceForFactory: No factory registered for id <CFUUID 0x16f0c9de0> F8BB1C28-BAE8-11D6-9C31-00039315CD46
+2026-12-04 07:53:44.391607+0000 DropFill[5537:22968] [AVAudioSession Hang Risk]     AVAudioSession_iOS.mm:978   __delegate_identifier__:Performance Diagnostics__:::____message__:This method can lead to UI unresponsiveness if called on the main thread. Consider using the asynchronous activate/deactivate API instead for calls from the main thread.
+/Users/runner/work/VPNGateFinder/VPNGateFinder/DropFillTests/V33Tests.swift:55: warning: -[DropFillTests.V33Tests testPlayerActuallyStartsOnOpen] : This method can lead to UI unresponsiveness if called on the main thread. Consider using the asynchronous activate/deactivate API instead for calls from the main thread.
+2026-12-04 07:53:44.766511+0000 DropFill[5537:40787] [player] <<<< FigFilePlayer >>>> signalled err=-12843 at <>:22740
+Test Case '-[DropFillTests.V33Tests testPlayerActuallyStartsOnOpen]' passed (2.249 seconds).
+Test Case '-[DropFillTests.V33Tests testToggleUsesWhatIsShown]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V33Tests testToggleUsesWhatIsShown]' passed (0.001 seconds).
+Test Suite 'V33Tests' passed at 2026-12-04 07:53:44.979.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 2.253 (2.256) seconds
+Test Suite 'V33UpdateTests' started at 2026-12-04 07:53:44.979.
+Test Case '-[DropFillTests.V33UpdateTests testChallengeGoalFilterAndLockedReroll]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V33UpdateTests testChallengeGoalFilterAndLockedReroll]' passed (0.010 seconds).
+Test Case '-[DropFillTests.V33UpdateTests testCooldownGuidePhasesAndInstructions]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V33UpdateTests testCooldownGuidePhasesAndInstructions]' passed (0.002 seconds).
+Test Case '-[DropFillTests.V33UpdateTests testDayActivitySummaryAndLibidoEngineIntegration]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V33UpdateTests testDayActivitySummaryAndLibidoEngineIntegration]' passed (0.002 seconds).
+Test Case '-[DropFillTests.V33UpdateTests testEdgingAdvisoriesTrendAndBackupCompatibility]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V33UpdateTests testEdgingAdvisoriesTrendAndBackupCompatibility]' passed (0.009 seconds).
+Test Case '-[DropFillTests.V33UpdateTests testHapticRecoveryPolicy]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V33UpdateTests testHapticRecoveryPolicy]' passed (0.014 seconds).
+Test Case '-[DropFillTests.V33UpdateTests testHighlightFeedBuilderFiltersAndOrders]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V33UpdateTests testHighlightFeedBuilderFiltersAndOrders]' passed (0.003 seconds).
+Test Case '-[DropFillTests.V33UpdateTests testOrientationPolicy]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V33UpdateTests testOrientationPolicy]' passed (0.001 seconds).
+Test Suite 'V33UpdateTests' passed at 2026-12-04 07:53:45.027.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.042 (0.048) seconds
+Test Suite 'V34Tests' started at 2026-12-04 07:53:45.027.
+Test Case '-[DropFillTests.V34Tests testCompletedChallengeIsNotOverwritten]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V34Tests testCompletedChallengeIsNotOverwritten]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V34Tests testEdgeColorsBGRA]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V34Tests testEdgeColorsBGRA]' passed (0.002 seconds).
+Test Case '-[DropFillTests.V34Tests testEdgeColorsBiPlanar]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V34Tests testEdgeColorsBiPlanar]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V34Tests testFillOffKeepsWholeVideo]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V34Tests testFillOffKeepsWholeVideo]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V34Tests testFocusIsClampedToEdges]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V34Tests testFocusIsClampedToEdges]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V34Tests testInfoPlistHasCommitKey]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V34Tests testInfoPlistHasCommitKey]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V34Tests testLandscapeVideoFills916AndCropsSides]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V34Tests testLandscapeVideoFills916AndCropsSides]' passed (0.002 seconds).
+Test Case '-[DropFillTests.V34Tests testLowResolutionZoomIsCapped]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V34Tests testLowResolutionZoomIsCapped]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V34Tests testOnlyPortraitAndOnlyWideVideos]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V34Tests testOnlyPortraitAndOnlyWideVideos]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V34Tests testPersonFocus]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V34Tests testPersonFocus]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V34Tests testPinchPersistsSetting]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V34Tests testPinchPersistsSetting]' passed (0.003 seconds).
+Test Case '-[DropFillTests.V34Tests testPinchThresholds]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V34Tests testPinchThresholds]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V34Tests testSquareVideoZoom]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V34Tests testSquareVideoZoom]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V34Tests testVersionLabel]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V34Tests testVersionLabel]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V34Tests testYCbCrToRGB]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V34Tests testYCbCrToRGB]' passed (0.001 seconds).
+Test Suite 'V34Tests' passed at 2026-12-04 07:53:45.056.
+	 Executed 15 tests, with 0 failures (0 unexpected) in 0.018 (0.029) seconds
+Test Suite 'V3Tests' started at 2026-12-04 07:53:45.056.
+Test Case '-[DropFillTests.V3Tests testAddressInput]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testAddressInput]' passed (0.002 seconds).
+Test Case '-[DropFillTests.V3Tests testAES128Decrypt]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testAES128Decrypt]' passed (0.003 seconds).
+Test Case '-[DropFillTests.V3Tests testApexBackupRoundTripAndLegacySchema]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testApexBackupRoundTripAndLegacySchema]' passed (0.348 seconds).
+Test Case '-[DropFillTests.V3Tests testCadenceFFT]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testCadenceFFT]' passed (0.026 seconds).
+Test Case '-[DropFillTests.V3Tests testContainerSniffAndTSCheck]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testContainerSniffAndTSCheck]' passed (0.006 seconds).
+Test Case '-[DropFillTests.V3Tests testCookieMatching]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testCookieMatching]' passed (0.003 seconds).
+Test Case '-[DropFillTests.V3Tests testDetectedMediaClassify]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testDetectedMediaClassify]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V3Tests testEarlyPonrPenaltyAndHold]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testEarlyPonrPenaltyAndHold]' passed (0.002 seconds).
+Test Case '-[DropFillTests.V3Tests testGazeDwell]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testGazeDwell]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V3Tests testHLSByteRangeAndAttributes]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testHLSByteRangeAndAttributes]' passed (0.003 seconds).
+Test Case '-[DropFillTests.V3Tests testHLSDetectsDRM]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testHLSDetectsDRM]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V3Tests testHLSMasterAndMediaPlaylist]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testHLSMasterAndMediaPlaylist]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V3Tests testHoverGestures]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testHoverGestures]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V3Tests testHoverPresenceIgnoresFaceAndFindsHand]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testHoverPresenceIgnoresFaceAndFindsHand]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V3Tests testLockoutRuleInsertsEdgesBeforeRelease]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testLockoutRuleInsertsEdgesBeforeRelease]' passed (0.000 seconds).
+Test Case '-[DropFillTests.V3Tests testMarkdownSafeEscapesRanges]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testMarkdownSafeEscapesRanges]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V3Tests testOldV26BackupWithAIFieldsStillDecodes]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testOldV26BackupWithAIFieldsStillDecodes]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V3Tests testPacerFixedAndMusicTempo]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testPacerFixedAndMusicTempo]' passed (0.003 seconds).
+Test Case '-[DropFillTests.V3Tests testPartnerGesturesAndTempo]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testPartnerGesturesAndTempo]' passed (0.001 seconds).
+Test Case '-[DropFillTests.V3Tests testPhaseAccumulatorNoJump]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testPhaseAccumulatorNoJump]' passed (0.000 seconds).
+Test Case '-[DropFillTests.V3Tests testPresetsHaveBothModesAndAllPhases]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testPresetsHaveBothModesAndAllPhases]' passed (0.014 seconds).
+Test Case '-[DropFillTests.V3Tests testProxyListParse]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testProxyListParse]' passed (0.002 seconds).
+Test Case '-[DropFillTests.V3Tests testStorageSizeAndFormat]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testStorageSizeAndFormat]' passed (0.003 seconds).
+Test Case '-[DropFillTests.V3Tests testTempoEstimateFindsBeatAndPhase]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testTempoEstimateFindsBeatAndPhase]' passed (0.083 seconds).
+Test Case '-[DropFillTests.V3Tests testVPNGateParseAndRecommend]' started (Iteration 1 of 3).
+Test Case '-[DropFillTests.V3Tests testVPNGateParseAndRecommend]' passed (0.005 seconds).
+Test Suite 'V3Tests' passed at 2026-12-04 07:53:45.620.
+	 Executed 25 tests, with 0 failures (0 unexpected) in 0.511 (0.564) seconds
+Test Suite 'DropFillTests.xctest' failed at 2026-12-04 07:53:45.621.
+	 Executed 119 tests, with 1 test skipped and 1 failure (0 unexpected) in 184.529 (192.283) seconds
+Test Suite 'All tests' failed at 2026-12-04 07:53:45.621.
+	 Executed 119 tests, with 1 test skipped and 1 failure (0 unexpected) in 184.529 (192.288) seconds
+2026-12-04 07:53:46.262 xcodebuild[4858:18484] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-04 07:53:46.267 xcodebuild[4858:18484] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-04 07:53:46.274 xcodebuild[4858:18484] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-04 07:53:46.274 xcodebuild[4858:18484] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-04 07:53:46.371 xcodebuild[4858:18484] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-04 07:53:46.372 xcodebuild[4858:18484] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-04 07:59:33.207 xcodebuild[4858:18484] [MT] IDETestOperationsObserverDebug: 839.334 elapsed -- Testing started completed.
+2026-12-04 07:59:33.207 xcodebuild[4858:18484] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-04 07:59:33.212 xcodebuild[4858:18484] [MT] IDETestOperationsObserverDebug: 839.337 sec, +839.337 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/VPNGateFinder/VPNGateFinder/simbuild/Logs/Test/Test-DropFill-2026.12.04_07-45-33-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
