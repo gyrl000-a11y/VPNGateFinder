@@ -3,34 +3,14 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-/// AVPlayerLayer를 그대로 보여 주는 화면
-struct VideoSurface: UIViewRepresentable {
-    let player: AVPlayer
-
-    final class PlayerView: UIView {
-        override static var layerClass: AnyClass { AVPlayerLayer.self }
-        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
-    }
-
-    func makeUIView(context: Context) -> PlayerView {
-        let v = PlayerView()
-        v.playerLayer.player = player
-        v.playerLayer.videoGravity = .resizeAspect
-        v.backgroundColor = .black
-        return v
-    }
-
-    func updateUIView(_ v: PlayerView, context: Context) {
-        if v.playerLayer.player !== player { v.playerLayer.player = player }
-    }
-}
-
 /// 한 손 조작 A-B 반복 플레이어 (가로 회전 지원 + 정중앙 일시정지 UI 제거)
 struct ABLoopPlayerView: View {
     @StateObject private var m: ABPlayerModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     private let speaker = SpeakerGuard.shared
+    private let videoFill = VideoFillSettings.shared
+    @GestureState private var pinching = false
     @State private var controls = true
     @State private var hideTask: Task<Void, Never>?
     @State private var showClips = false
@@ -67,7 +47,7 @@ struct ABLoopPlayerView: View {
             let isLandscape = geo.size.width > geo.size.height
             ZStack {
                 Color.black.ignoresSafeArea()
-                VideoSurface(player: m.player).ignoresSafeArea()
+                VideoSurface(player: m.player, fill: videoFill.fill, followPerson: videoFill.followPerson).ignoresSafeArea()
                     .blur(radius: (showPacer && pacer.inBreak) || m.breathingLeft != nil || blindRemainingSec > 0 ? 30 : 0)
                 if showPacer { EdgePulseOverlayView(engine: pacer) }
                 gestureLayer
@@ -205,6 +185,16 @@ struct ABLoopPlayerView: View {
             if showPacer, pacer.source == .music, m.isPlaying { pacer.alignToVideo(time: m.exactPlaybackTime) }
         }
         .onChange(of: m.isPlaying) { _, playing in
+            // 앱이 뒤로 갔을 때 같이 멈춘 페이스 메이커는 영상을 다시 재생할 때 함께 이어서 돎
+            if playing && pausedPacerByScene {
+                pausedPacerByScene = false
+                if showPacer {
+                    if pacer.source == .music { pacer.alignToVideo(time: m.exactPlaybackTime) }
+                    _ = HapticCoachEngine.shared.ensureRunning()
+                    pacer.start()
+                }
+                return
+            }
             // 음악 맞춤일 땐 영상과 같이 멈추고, 다시 재생할 때 박자를 영상 시간에 맞춤
             guard showPacer, pacer.source == .music else { return }
             if playing { pacer.alignToVideo(time: m.exactPlaybackTime); pacer.start() } else { pacer.pause() }
@@ -222,8 +212,8 @@ struct ABLoopPlayerView: View {
                     pacer.pause()
                 }
             } else if pausedPacerByScene {
-                pausedPacerByScene = false
-                pacer.start()
+                // 예전엔 여기서 페이스 메이커만 다시 돌아 영상은 멈춘 채 진동·소리만 났음
+                m.flash("재생하면 페이스 메이커도 이어서 돌아요")
             }
         }
         // 이어폰을 빼면 바로 무음, 끼우면 소리 켬 (안전장치가 켜져 있을 때)
@@ -234,7 +224,7 @@ struct ABLoopPlayerView: View {
         }
     }
 
-    // MARK: 제스처: 좌·우 두 번 탭 ±5초, 2초 길게 누르면 1.5배속, 왼쪽 위아래 드래그로 밝기
+    // MARK: 제스처: 좌·우 두 번 탭 ±5초, 2초 길게 누르면 1.5배속, 왼쪽 위아래 드래그로 밝기, 두 손가락 벌리기·오므리기로 9:16 채우기
 
     private var gestureLayer: some View {
         GeometryReader { geo in
@@ -242,8 +232,21 @@ struct ABLoopPlayerView: View {
                 zone(left: true, height: geo.size.height)
                 zone(left: false, height: geo.size.height)
             }
+            .simultaneousGesture(
+                MagnifyGesture(minimumScaleDelta: 0.04)
+                    .updating($pinching) { _, state, _ in state = true }
+                    .onEnded { v in
+                        guard let msg = videoFill.pinch(v.magnification) else { return }
+                        let landscape = geo.size.width > geo.size.height
+                        m.flash(landscape && videoFill.fill ? "\(msg) · 세로로 볼 때 적용" : msg)
+                    }
+            )
         }
         .ignoresSafeArea()
+        .onChange(of: pinching) { _, p in
+            // 두 손가락 중 하나가 왼쪽에서 밝기 끌기로 잡혔으면 원래 밝기로 되돌림
+            if p, let s = dragStart { setBrightness(s.brightness); dragStart = nil }
+        }
     }
 
     private func zone(left: Bool, height: CGFloat) -> some View {
@@ -262,7 +265,7 @@ struct ABLoopPlayerView: View {
                 DragGesture(minimumDistance: 24)
                     // 왼쪽 위아래 = 밝기만. 오른쪽 볼륨 끌기는 실수로 소리를 키울 수 있어서 없앰 (볼륨은 옆 버튼으로)
                     .onChanged { v in
-                        guard left, abs(v.translation.height) > abs(v.translation.width) else { return }
+                        guard left, !pinching, abs(v.translation.height) > abs(v.translation.width) else { return }
                         if dragStart == nil { dragStart = (currentBrightness(), m.volume) }
                         let delta = -v.translation.height / max(200, height * 0.6)
                         setBrightness((dragStart?.brightness ?? 0.5) + delta)
@@ -330,6 +333,7 @@ struct ABLoopPlayerView: View {
                 .accessibilityLabel(isLandscape ? "세로 전환" : "가로 전환")
                 Button {
                     showPacer.toggle()
+                    pausedPacerByScene = false
                     if showPacer {
                         _ = HapticCoachEngine.shared.ensureRunning()
                         pacer.start()

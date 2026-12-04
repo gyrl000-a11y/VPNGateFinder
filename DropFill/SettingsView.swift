@@ -38,9 +38,12 @@ struct SettingsView: View {
                 privateCard
                 storageCard
                 helpCard
-                Text(verbatim: "DropFill \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
+                // 버전·빌드·커밋 (길게 눌러 복사). 다른 에이전트가 같은 버전으로 올려도 어느 코드인지 알 수 있게
+                Text(verbatim: AppVersion.label(Bundle.main.infoDictionary))
                     .font(AppTheme.caption).foregroundStyle(AppTheme.textTertiary)
+                    .textSelection(.enabled)
                     .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("appVersionLabel")
             }
             .navigationTitle("설정")
             .toolbar {
@@ -416,5 +419,20 @@ struct StorageView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await janitor.measure() }
         .refreshable { await janitor.measure() }
+    }
+}
+
+/// 설정 맨 아래 버전 줄: "DropFill 버전 3.4 · 빌드 25 · 커밋 abc1234"
+enum AppVersion {
+    /// Info.plist의 DFGitCommit (CI가 빌드할 때 넣음, 직접 빌드하면 비어 있음)
+    static let commitKey = "DFGitCommit"
+
+    static func label(_ info: [String: Any]?) -> String {
+        let v = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let b = info?["CFBundleVersion"] as? String ?? "?"
+        let c = (info?[commitKey] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        var s = "DropFill 버전 \(v) · 빌드 \(b)"
+        if !c.isEmpty { s += " · 커밋 \(c.prefix(7))" }
+        return s
     }
 }

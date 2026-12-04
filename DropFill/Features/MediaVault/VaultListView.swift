@@ -22,6 +22,7 @@ struct VaultListView: View {
     @State private var playing: PlayerTarget?
     @State private var importing = false
     @Bindable private var speaker = SpeakerGuard.shared
+    @Bindable private var videoFill = VideoFillSettings.shared
     @State private var revealed: Set<UUID> = []
     @State private var tagEditing: VaultMediaItem?
     @State private var renaming: VaultMediaItem?
@@ -104,6 +105,13 @@ struct VaultListView: View {
                     Toggle(isOn: $speaker.enabled) {
                         Label("스피커면 무음으로 시작 (이어폰만 소리)", systemImage: "speaker.slash")
                     }
+                    Toggle(isOn: $videoFill.fill) {
+                        Label("세로로 볼 때 9:16으로 채우기 (두 손가락으로도)", systemImage: "rectangle.portrait.arrowtriangle.2.outward")
+                    }
+                    Toggle(isOn: $videoFill.followPerson) {
+                        Label("채울 때 사람 쪽으로 맞추기", systemImage: "person.crop.rectangle")
+                    }
+                    .disabled(!videoFill.fill)
                     Divider()
                     Button { importing = true } label: { Label("파일 앱에서 영상 가져오기", systemImage: "folder") }
                 } label: { Label("정렬·보기", systemImage: "ellipsis") }

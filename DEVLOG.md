@@ -1,5 +1,38 @@
 # DropFill 개발일지 (DEVLOG)
 
+## v3.4 (빌드 25) — 2026-12-04
+
+### 1. 바꾼 이유
+- 세로로 볼 때 가로·정방형 영상이 작게 보이고 위아래가 검게 비었음 → 9:16(세로 16) 채우기 옵션 요청.
+- 앱에서 버전만 보이고 빌드 번호가 없어, 같은 버전(3.3 빌드 23·24)이 섞이면 무엇을 설치했는지 알 수 없었음.
+- 보관함 플레이어: 앱을 나갔다 오면 영상은 멈춰 있는데 페이스 메이커만 다시 돌았음.
+- 오늘의 챌린지: 완주하면 바로 다시 뽑기를 해서 열려 있던 실행 화면이 다른 실행기로 바뀌고, 사라지는 화면이 '실패'를 보내 완주 기록을 덮어쓸 수 있었음.
+
+### 2. 변경 파일
+- `DropFill/Features/MediaVault/VideoFill.swift` *(신규)*: `VideoFillSettings`(채우기·사람 맞춤, UserDefaults), `VideoFillMath`(배치·보이는 범위·핀치·사람 중심·YCbCr→RGB·가장자리 색·Vision 사람 찾기), 새 `VideoSurface`/`FillPlayerView`(AVPlayerLayer + 위아래 그라데이션 띠).
+- `DropFill/Features/MediaVault/ABLoopPlayerView.swift`: 예전 `VideoSurface` 삭제, 채우기 옵션 연결, 두 손가락 핀치(밝기 끌기와 겹치면 밝기 되돌림), 복귀 시 페이스 메이커는 영상 재생 때 같이 재개.
+- `DropFill/Features/ShortsFeed/ShortsFeed.swift`: 채우기 옵션·핀치.
+- `DropFill/Features/MediaVault/VaultListView.swift`: ⋯ 메뉴에 '세로로 볼 때 9:16으로 채우기', '채울 때 사람 쪽으로 맞추기'.
+- `DropFill/SettingsView.swift`: `AppVersion.label` — 버전·빌드·커밋 표시(길게 눌러 복사).
+- `DropFill/Features/ChallengeDirector/ChallengeDirector.swift`: `SoloChallengeDirector.acceptsResult`, 완주 뒤 다시 뽑기는 실행 화면이 닫힌 뒤(`onDismiss`).
+- `project.yml`: 3.4 / 25, `DF_GIT_COMMIT`, Info.plist `DFGitCommit`.
+- `.github/workflows/dropfill.yml`: 기기용 빌드에 커밋 넣기 + 맞는지 검사.
+- `DropFillTests/V34Tests.swift` *(신규)*.
+
+### 3. 구현 요약
+- 배치: 세로 화면이고 영상이 9:16보다 넓을 때만 `scale = max(화면폭/영상폭, 9:16 틀 높이/영상높이)`. 16:9는 3.2배·가로 32%, 정방형은 1.8배·56%가 보임. 원본 짧은 변이 720 이하면 전체 보기 대비 2배까지만.
+- 색 채움: 채울 때만 `AVPlayerItemVideoOutput`(420v/420f/BGRA 중 변환 없는 것)을 붙여 0.5초마다 보이는 가로 범위의 위·아래 3줄 × 24칸 평균색 → 띠 그라데이션(화면 끝으로 35% 밝기), 영상 끝 최대 28pt를 덮어 경계를 숨김, 색 변화는 1초 페이드. 멈춰 있으면 영상당 한 번만, 회전 정보로 돌려 보여 주는 영상은 건너뜀.
+- 사람 맞춤(기본 끔): 1초에 한 번 `VNDetectHumanRectanglesRequest`를 뒤쪽 스레드에서, 다 보이면 전체 가운데·아니면 가장 큰 사람, 6% 넘게 달라질 때만 0.8초 동안 이동.
+- 가로 회전·핀치 전환은 하위 뷰 frame 애니메이션으로 시스템 회전과 같이 움직임.
+
+### 4. 실기기 확인할 것
+- 보관함 플레이어·세로 피드에서 핀치 벌리기/오므리기, ⋯ 메뉴 토글, 앱 재실행 후 유지.
+- 16:9·정방형·720p 영상의 위아래 색이 장면을 따라 바뀌는지, 발열·배터리.
+- 가로로 돌리면 전체 보기, 다시 세로면 채우기.
+- 설정 맨 아래 '버전 3.4 · 빌드 25 · 커밋 …'.
+
+---
+
 ## v3.3 (빌드 24) — 2026-12-03
 
 ### 1. 수정 원인

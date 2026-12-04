@@ -257,6 +257,7 @@ struct HighlightShortsFeedView: View {
     @Query private var heatmaps: [MediaWatchHeatmap]
     @StateObject private var pool = ShortsPlayerPool()
     private let speaker = SpeakerGuard.shared
+    private let videoFill = VideoFillSettings.shared
     @StateObject private var pacer: RhythmPacerEngine
 
     @State private var filter: Filter
@@ -470,7 +471,7 @@ struct HighlightShortsFeedView: View {
                     ZStack {
                         Color.black
                         if let p = pool.player(for: i) {
-                            VideoSurface(player: p)
+                            VideoSurface(player: p, fill: videoFill.fill, followPerson: videoFill.followPerson)
                         }
                     }
                     .containerRelativeFrame([.horizontal, .vertical])
@@ -486,6 +487,8 @@ struct HighlightShortsFeedView: View {
         .ignoresSafeArea()
         .onTapGesture { showUI.toggle() }
         .onLongPressGesture(minimumDuration: 2.0, maximumDistance: 30, perform: { pool.boost = true }, onPressingChanged: { if !$0 { pool.boost = false } })
+        // 두 손가락 벌리기 = 9:16 채우기, 오므리기 = 전체 보기 (보관함 플레이어와 같은 설정)
+        .simultaneousGesture(MagnifyGesture(minimumScaleDelta: 0.04).onEnded { v in _ = videoFill.pinch(v.magnification) })
     }
 
     private var overlay: some View {

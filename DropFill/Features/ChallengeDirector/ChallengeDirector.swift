@@ -113,6 +113,9 @@ enum ChallengeMedia: String, CaseIterable, Hashable {
 
 /// 로컬 데이터(태그·별점·컨디션 상태)만으로 규칙 기반 미션을 만든다
 enum SoloChallengeDirector {
+    /// 결과 기록 규칙: 한 번 완주로 기록되면 뒤에 오는 결과(화면이 닫히며 오는 '실패' 등)로 덮어쓰지 않음
+    static func acceptsResult(alreadyCompleted: Bool) -> Bool { !alreadyCompleted }
+
     struct Context {
         /// 태그 → 그 태그 영상을 마지막으로 본 때 (안 봤으면 nil)
         var tagLastWatched: [String: Date?] = [:]
@@ -343,6 +346,8 @@ struct ChallengeCardView: View {
     @State private var challenge: SoloChallenge?
     @State private var running: SoloChallenge?
     @State private var currentLog: ChallengeSessionLog?
+    /// 완주하면 실행 화면이 닫힌 뒤에 다음 챌린지를 뽑음
+    @State private var rerollAfterRun = false
     @Query private var heatmaps: [MediaWatchHeatmap]
     @State private var goalFilter: ChallengeGoalFilter = .all
     @State private var locks = ChallengeLocks()
@@ -449,7 +454,11 @@ struct ChallengeCardView: View {
             }
             .padding(.horizontal, 16).padding(.bottom, 6)
         }
-        .fullScreenCover(item: Binding(get: { running.map(RunningChallenge.init) }, set: { if $0 == nil { running = nil } })) { r in
+        .fullScreenCover(item: Binding(get: { running.map(RunningChallenge.init) }, set: { if $0 == nil { running = nil } }),
+                         onDismiss: {
+                             currentLog = nil
+                             if rerollAfterRun { rerollAfterRun = false; reroll() }
+                         }) { r in
             runner(r.challenge)
         }
         .onChange(of: goalFilter) { _, f in
@@ -586,13 +595,16 @@ struct ChallengeCardView: View {
     }
 
     private func finish(_ done: Bool) {
-        currentLog?.completed = done
+        guard let log = currentLog, SoloChallengeDirector.acceptsResult(alreadyCompleted: log.completed) else { return }
+        log.completed = done
         try? ctx.save()
         if done {
             if autoLogLibido, running?.finishGoal == .nonRelease {
                 LibidoQuickLog.record(type: .soloEdgingOnly, context: ctx)
             }
-            reroll()
+            // 예전엔 여기서 바로 다시 뽑아서, 열려 있던 실행 화면이 다른 실행기로 바뀌고
+            // 사라지는 화면이 '실패'를 보내 완주 기록을 덮어썼음 → 화면이 닫힌 뒤에 뽑음
+            rerollAfterRun = true
         }
     }
 }

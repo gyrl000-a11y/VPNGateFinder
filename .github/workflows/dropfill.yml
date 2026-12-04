@@ -225,6 +225,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            DF_GIT_COMMIT="${GITHUB_SHA::7}" \
             build 2>&1 | tee out/build.log | tail -n 5
 
       - name: Show errors only
@@ -238,6 +239,9 @@ jobs:
           P=$(/usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPointIdentifier" "$APPEX/Info.plist")
           [ "$P" = "com.apple.keyboard-service" ] || { echo "::error::키보드 확장 종류가 이상함: $P"; exit 1; }
           A=build/Build/Products/Release-iphoneos/DropFill.app/Info.plist
+          C=$(/usr/libexec/PlistBuddy -c "Print :DFGitCommit" "$A" 2>/dev/null || true)
+          echo "DFGitCommit=$C"
+          [ "$C" = "${GITHUB_SHA::7}" ] || { echo "::error::설정 화면용 커밋($C)이 이번 커밋과 다름"; exit 1; }
           for k in CFBundleShortVersionString CFBundleVersion; do
             a=$(/usr/libexec/PlistBuddy -c "Print :$k" "$A"); e=$(/usr/libexec/PlistBuddy -c "Print :$k" "$APPEX/Info.plist")
             echo "$k app=$a keyboard=$e"

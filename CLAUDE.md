@@ -45,7 +45,9 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 - 즐겨찾기 버튼은 아래 줄 ★ 하나(v3.3, 예전 책·별 두 개를 합침): 목록 시트를 열고 맨 위 '지금 페이지'에서 추가·해제. 지금 페이지가 즐겨찾기면 별을 채움.
 - 주소칸(`addressField`): 포커스가 없으면 주소(비면 안내 문구) 글자 버튼 하나만 보이고, TextField는 포커스를 받으려고 자리에만 있고 `opacity(0)`. 바뀔 때 애니메이션 없이 한 번에(교차 페이드로 글자가 겹치지 않게).
 - 영상 재생(보관함 `ABPlayerModel`·피드 `ShortsPlayerPool`, v3.3): `automaticallyWaitsToMinimizeStalling`은 기본값(true) 그대로 (false면 준비 전 `play()`가 씹혀 첫 장면에서 멈춤). 재생 **의도**(`wantsPlay`/`paused`)와 **실제 상태**(`timeControlStatus` KVO → `display`)를 나누고, 버튼은 실제 상태를 따른다. 아이템이 `.readyToPlay`가 되거나 탐색이 끝나면(completion `finished`) 의도가 있을 때 `play()`를 한 번 더 넣는다. 준비 전 탐색은 미뤘다가 준비 뒤에. 계산은 `PlaybackSync`(테스트 있음). `isPlaying`은 실제 재생 중일 때만 true.
-- 보관함 플레이어: 왼쪽 위아래 끌기 = 밝기만. 볼륨 끌기는 실수로 소리를 키울 수 있어 없앰.
+- 보관함 플레이어: 왼쪽 위아래 끌기 = 밝기만. 볼륨 끌기는 실수로 소리를 키울 수 있어 없앰. 플레이어는 가로 회전 가능(`OrientationController`, v3.3 빌드 24), 나머지 화면은 세로 고정.
+- 9:16 채우기(v3.4, `VideoFill.swift`): 세로 화면 + 9:16보다 넓은 영상만 aspect-fill로 9:16 틀(세로 16)까지 키우고 양옆을 자른다. 늘려서 찌그러뜨리지 않는다. 720p 이하는 2배까지만(`VideoFillMath.lowResZoomCap`). 남는 위아래는 `AVPlayerItemVideoOutput`으로 0.5초에 한 번 가장자리 72점만 읽어 그라데이션(흐린 영상 겹치기 금지 — 120Hz GPU 부담). 채울 때만 출력을 붙이고 끄면 뗀다. 설정은 `VideoFillSettings`(UserDefaults `video.fill916`, 보관함·피드 공용), 두 손가락 핀치(보관함 플레이어·피드)와 보관함 ⋯ 메뉴. 좌우 끌기로 위치 옮기기는 사용자가 원치 않아 넣지 않음. '사람 쪽으로 맞추기'(기본 끔)는 Vision 사람 찾기 1초에 한 번.
+- 페이스 메이커: 앱이 뒤로 갔다 오면 영상과 같이 멈춰 있다가 재생을 누를 때 같이 이어서 돈다(영상 없이 진동만 다시 돌지 않게).
 - 스피커 무음 안전장치(`SpeakerGuard`, 기본 켬, 보관함 ⋯ 메뉴): 출력이 이어폰(유선·블루투스)이 아니면 보관함 플레이어·세로 피드를 무음으로 시작, 이어폰을 빼면 바로 무음. 플레이어 위 스피커 버튼으로 직접 켤 수 있음.
 - 잠금 화면·제어 센터 '지금 재생 중'에 절대 안 뜨게(`MediaPrivacy`): 보관함·피드는 `.mixWithOthers` 세션(섞이는 세션은 Now Playing 앱이 안 됨) + `AVPlayerLayer`만 씀(`AVPlayerViewController`·`VideoPlayer` 금지). 비활성·백그라운드면 플레이어 멈춤, 스텔스 탭 `pauseAllMediaPlayback`, 백그라운드면 웹 재생 일시 중단 + `nowPlayingInfo = nil` + 대기열 유지(`KeepAlive`)·트레이너 소리가 없을 때만 오디오 세션 끔. 스텔스 브라우저는 PiP·AirPlay 끔, `navigator.mediaSession` 무력화 스크립트.
 - 영상 위 플레이어 컨트롤(보관함 플레이어·쇼츠 피드·트레이너 세션)은 유리(`glassEffect`)를 그대로 써도 된다.
@@ -173,6 +175,7 @@ v2.1부터 **iOS 27 이상**, Xcode 27(CI `runs-on: xcode-27`)로 빌드하고, 
 - 사용자에게 줄 변경을 올릴 때마다 `project.yml` 맨 위 `settings`의 `MARKETING_VERSION`(예: 2.0 → 2.1)과 `CURRENT_PROJECT_VERSION`(빌드 번호)을 올린다. 앱과 키보드가 이 값을 같이 쓴다 (CI가 같은지 검사).
 - 번들 ID는 `app.personal.dropfill`(키보드 `.keyboard`). v2.0에서 예전 번들 ID에서 바꿨다. 또 바꾸면 SideStore가 새 앱으로 설치해서 저장된 설정이 안 넘어오니 바꾸지 말 것.
 - IPA 파일명에는 버전을 넣는다: `DropFill-v<버전>.ipa` (워크플로가 자동으로 붙임).
+- 설정 맨 아래에 '버전 · 빌드 · 커밋'이 보인다(`AppVersion.label`). 커밋은 Info.plist `DFGitCommit` = `$(DF_GIT_COMMIT)`, 기기용 빌드에서 CI가 `DF_GIT_COMMIT=${GITHUB_SHA::7}`로 넣고 맞는지 검사. 이미 낸 버전·빌드 번호를 다시 쓰지 말 것(빌드 24가 23과 같은 3.3 파일명을 덮어쓴 적 있음).
 - 앱 이름(`CFBundleName`, `CFBundleDisplayName`)은 **ASCII만** (앱 "DropFill", 키보드 "DropFill Clip"). SideStore가 앱 ID를 만들 때 한글 이름을 거절한다 (CI가 검사함).
 - SideStore로 덮어쓰기 설치해도 저장된 설정·프로필·카드가 남아야 한다. 저장 구조를 바꾸면 `decodeIfPresent`로 예전 데이터도 읽히게 하고, `testOldProfileStillDecodes`/`testOldCardStillDecodes` 같은 테스트를 추가한다.
 - 문서·설정만 바꾼 커밋은 메시지에 `[skip ci]`를 넣어 빌드를 건너뛴다.
